@@ -1,0 +1,21 @@
+{
+  "name": "extract-assets",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "extract": "tsx src/index.ts",
+    "extract:debug": "tsx src/index.ts --debug",
+    "extract:export-tasks": "tsx src/index.ts --export-tasks",
+    "extract:compose": "tsx src/index.ts --compose",
+    "preview": "tsx src/preview-server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "sharp": "^0.33.5"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2"
+  }
+}
