@@ -1,0 +1,306 @@
+{
+  "version": 1,
+  "logicalHeight": 200,
+  "atlasCharHeight": 560,
+  "sourceScale": 0.625,
+  "sideDefaultFacing": "left",
+  "sideLayerOrder": ["sideBackLeg", "sideBody", "sideFrontLeg", "sideArm", "sideCover"],
+  "views": {
+    "front": {
+      "canvasW": 504,
+      "canvasH": 578,
+      "root": {
+        "x": 242.5,
+        "y": 566.25
+      },
+      "bones": [
+        {
+          "name": "root",
+          "parent": null,
+          "x": 242.5,
+          "y": 566.25,
+          "radius": 140
+        },
+        {
+          "name": "pelvis",
+          "parent": "root",
+          "x": 242.5,
+          "y": 441.25,
+          "radius": 120
+        },
+        {
+          "name": "spine",
+          "parent": "pelvis",
+          "x": 242.5,
+          "y": 376.25,
+          "radius": 110
+        },
+        {
+          "name": "chest",
+          "parent": "spine",
+          "x": 242.5,
+          "y": 326.25,
+          "radius": 110
+        },
+        {
+          "name": "head",
+          "parent": "chest",
+          "x": 228.13,
+          "y": 271.88,
+          "radius": 220
+        },
+        {
+          "name": "earL",
+          "parent": "head",
+          "x": 83.13,
+          "y": 156.88,
+          "radius": 80
+        },
+        {
+          "name": "earR",
+          "parent": "head",
+          "x": 373.13,
+          "y": 156.88,
+          "radius": 80
+        },
+        {
+          "name": "hairTipL",
+          "parent": "head",
+          "x": 73.13,
+          "y": 396.88,
+          "radius": 105
+        },
+        {
+          "name": "hairTipR",
+          "parent": "head",
+          "x": 383.13,
+          "y": 396.88,
+          "radius": 105
+        },
+        {
+          "name": "tail1",
+          "parent": "pelvis",
+          "x": 332.5,
+          "y": 486.25,
+          "radius": 75
+        },
+        {
+          "name": "tail2",
+          "parent": "tail1",
+          "x": 397.5,
+          "y": 471.25,
+          "radius": 75
+        },
+        {
+          "name": "tail3",
+          "parent": "tail2",
+          "x": 452.5,
+          "y": 421.25,
+          "radius": 85
+        }
+      ],
+      "expressionBox": {
+        "x": 145,
+        "y": 198.75,
+        "width": 166.25,
+        "height": 82.5
+      },
+      "maxIrisOffsetPx": 2
+    },
+    "side": {
+      "canvasW": 384,
+      "canvasH": 578,
+      "root": {
+        "x": 128.13,
+        "y": 566.25
+      },
+      "bones": [
+        {
+          "name": "root",
+          "parent": null,
+          "x": 128.13,
+          "y": 566.25,
+          "radius": 120
+        },
+        {
+          "name": "pelvis",
+          "parent": "root",
+          "x": 126.25,
+          "y": 428.13,
+          "radius": 115
+        },
+        {
+          "name": "spine",
+          "parent": "pelvis",
+          "x": 122.25,
+          "y": 373.13,
+          "radius": 100
+        },
+        {
+          "name": "chest",
+          "parent": "spine",
+          "x": 128.75,
+          "y": 328.13,
+          "radius": 105
+        },
+        {
+          "name": "head",
+          "parent": "chest",
+          "x": 115.63,
+          "y": 278.13,
+          "radius": 220
+        },
+        {
+          "name": "earF",
+          "parent": "head",
+          "x": 203.63,
+          "y": 200.13,
+          "radius": 85
+        },
+        {
+          "name": "hairTip",
+          "parent": "head",
+          "x": 260.63,
+          "y": 388.13,
+          "radius": 120
+        },
+        {
+          "name": "armF",
+          "parent": "chest",
+          "x": 128.75,
+          "y": 328.13,
+          "radius": 85
+        },
+        {
+          "name": "legF",
+          "parent": "pelvis",
+          "x": 141.25,
+          "y": 480,
+          "radius": 75
+        },
+        {
+          "name": "legB",
+          "parent": "pelvis",
+          "x": 136.25,
+          "y": 480,
+          "radius": 75
+        },
+        {
+          "name": "tail1",
+          "parent": "pelvis",
+          "x": 180,
+          "y": 459.38,
+          "radius": 75
+        },
+        {
+          "name": "tail2",
+          "parent": "tail1",
+          "x": 255,
+          "y": 474.38,
+          "radius": 80
+        },
+        {
+          "name": "tail3",
+          "parent": "tail2",
+          "x": 320,
+          "y": 421.38,
+          "radius": 85
+        }
+      ],
+      "expressionBox": {
+        "x": 57.5,
+        "y": 192.5,
+        "width": 57.5,
+        "height": 76.25
+      },
+      "maxIrisOffsetPx": 1.5
+    },
+    "back": {
+      "canvasW": 454,
+      "canvasH": 578,
+      "root": {
+        "x": 222.5,
+        "y": 566.25
+      },
+      "bones": [
+        {
+          "name": "root",
+          "parent": null,
+          "x": 222.5,
+          "y": 566.25,
+          "radius": 140
+        },
+        {
+          "name": "pelvis",
+          "parent": "root",
+          "x": 222.5,
+          "y": 441.25,
+          "radius": 120
+        },
+        {
+          "name": "spine",
+          "parent": "pelvis",
+          "x": 222.5,
+          "y": 376.25,
+          "radius": 110
+        },
+        {
+          "name": "chest",
+          "parent": "spine",
+          "x": 222.5,
+          "y": 326.25,
+          "radius": 110
+        },
+        {
+          "name": "head",
+          "parent": "chest",
+          "x": 228.13,
+          "y": 271.88,
+          "radius": 225
+        },
+        {
+          "name": "earL",
+          "parent": "head",
+          "x": 88.13,
+          "y": 161.88,
+          "radius": 80
+        },
+        {
+          "name": "earR",
+          "parent": "head",
+          "x": 368.13,
+          "y": 161.88,
+          "radius": 80
+        },
+        {
+          "name": "hairTip",
+          "parent": "head",
+          "x": 228.13,
+          "y": 386.88,
+          "radius": 140
+        },
+        {
+          "name": "tail1",
+          "parent": "pelvis",
+          "x": 277.5,
+          "y": 486.25,
+          "radius": 75
+        },
+        {
+          "name": "tail2",
+          "parent": "tail1",
+          "x": 347.5,
+          "y": 471.25,
+          "radius": 80
+        },
+        {
+          "name": "tail3",
+          "parent": "tail2",
+          "x": 407.5,
+          "y": 416.25,
+          "radius": 85
+        }
+      ]
+    }
+  }
+}
