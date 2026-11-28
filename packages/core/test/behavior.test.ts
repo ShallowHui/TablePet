@@ -217,4 +217,46 @@ describe('behavior FSM, summon placement, and click classifier', () => {
     // Max physically smooth rotation per 1/60s frame is ~0.045 rad; phase-jump twitching would exceed 0.2+ rad
     expect(maxStepDelta).toBeLessThan(0.08);
   });
+
+  it('eases head rotation smoothly back to neutral when LookAround or HappyBounce ends in front view', () => {
+    const animator = new ProceduralAnimator(rigJson as unknown as RigMetadata, () => 0.5);
+    const dt = 1 / 60;
+
+    let prevHeadRot = 0;
+    let maxHeadStep = 0;
+
+    // Enter LookAround until head reaches peak tilt (~0.7s), then abruptly return to Idle,
+    // then trigger HappyBounce until mid-wiggle and return to Idle.
+    const phases: Array<{ state: 'Idle' | 'LookAround' | 'HappyBounce'; frames: number }> = [
+      { state: 'Idle', frames: 30 },
+      { state: 'LookAround', frames: 45 }, // ends near peak tilt
+      { state: 'Idle', frames: 60 },
+      { state: 'HappyBounce', frames: 25 }, // ends mid-wiggle
+      { state: 'Idle', frames: 60 },
+    ];
+
+    for (const seg of phases) {
+      for (let i = 0; i < seg.frames; i++) {
+        const out = animator.update({
+          dt,
+          state: seg.state,
+          vx: 0,
+          vy: 0,
+          gazeX: 0,
+          gazeY: 0,
+          pettingActive: false,
+          bounceProgress: seg.state === 'HappyBounce' ? i / seg.frames : 0,
+          pendulumAngle: 0,
+        });
+        const headRot = out.pose.head?.rotation ?? 0;
+        if (seg !== phases[0] || i > 0) {
+          maxHeadStep = Math.max(maxHeadStep, Math.abs(headRot - prevHeadRot));
+        }
+        prevHeadRot = headRot;
+      }
+    }
+
+    // Previously snapping from peak LookAround (~0.09 rad) to 0 produced a 0.09 rad single-frame jump.
+    expect(maxHeadStep).toBeLessThan(0.02);
+  });
 });

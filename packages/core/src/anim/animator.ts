@@ -71,13 +71,20 @@ export class ProceduralAnimator {
   private stridePhase = 0;
   private tailPhase = 0;
   private breathPhase = 0;
+  private lookAroundPhase = 0;
+  private bounceWigglePhase = 0;
   private smoothTailAmp = 0.07;
+  private smoothBreathAmp = 0.018;
+  private smoothLookAround = 0;
+  private smoothBounceHead = 0;
+  private smoothDragWiggle = 0;
   private walkBlend = 0;
   private runBlend = 0;
   private blushAlpha = 0;
   private smoothGazeX = 0;
   private smoothGazeY = 0;
   private smoothLean = 0;
+  private lastState: PetState = 'Idle';
 
   private view: ViewName = 'front';
   private flipX = false;
@@ -191,11 +198,22 @@ export class ProceduralAnimator {
       expression = 'blink';
     }
 
-    // Breathing rhythm (phase-accumulated so Sleep transitions never cause phase jumps)
+    // Reset local sub-animation phases cleanly on state entry so motions begin from neutral
+    if (state !== this.lastState) {
+      if (state === 'LookAround') {
+        this.lookAroundPhase = 0;
+      } else if (state === 'HappyBounce') {
+        this.bounceWigglePhase = 0;
+      }
+      this.lastState = state;
+    }
+
+    // Breathing rhythm (phase-accumulated + smoothly damped amplitude)
     const breathSpeed = state === 'Sleep' ? 1.45 : 2.6;
     this.breathPhase = (this.breathPhase + dt * breathSpeed) % (Math.PI * 2000);
     const breath = Math.sin(this.breathPhase);
-    const breathScaleY = 1 + breath * (state === 'Sleep' ? 0.014 : 0.018);
+    this.smoothBreathAmp = damp(this.smoothBreathAmp, state === 'Sleep' ? 0.014 : 0.018, 5, dt);
+    const breathScaleY = 1 + breath * this.smoothBreathAmp;
 
     // Tail S-wave (3-segment phase-shifted chain; integrate frequency instead of `time * freq`
     // so Idle <-> Walk/Run speed changes stay C1-continuous with zero twitching)
@@ -215,10 +233,26 @@ export class ProceduralAnimator {
       this.walkBlend * Math.sin(this.stridePhase * 2) * 0.03;
     const hairSway = Math.sin(this.time * 2.2 - 0.6) * 0.035 + this.walkBlend * 0.04;
 
-    // LookAround gentle head scan
-    const lookAroundAngle = state === 'LookAround' ? Math.sin(this.time * 2.4) * 0.09 : 0;
+    // Smoothly damped LookAround head scan, HappyBounce head wiggle, and Dragged wiggle
+    // so ending any state eases gently back to neutral instead of snapping in a single frame.
+    if (state === 'LookAround') {
+      this.lookAroundPhase += dt * 2.2;
+    }
+    const targetLookAround = state === 'LookAround' ? Math.sin(this.lookAroundPhase) * 0.09 : 0;
+    this.smoothLookAround = damp(this.smoothLookAround, targetLookAround, 6.5, dt);
+
+    if (state === 'HappyBounce') {
+      this.bounceWigglePhase += dt * 11.5;
+    }
+    const targetBounceHead = state === 'HappyBounce' ? Math.sin(this.bounceWigglePhase) * 0.06 : 0;
+    this.smoothBounceHead = damp(this.smoothBounceHead, targetBounceHead, 9, dt);
+
+    const targetDragWiggle = state === 'Dragged' ? Math.sin(this.time * 9.5) * 0.12 : 0;
+    this.smoothDragWiggle = damp(this.smoothDragWiggle, targetDragWiggle, 10, dt);
+
+    const lookAroundAngle = this.smoothLookAround;
     const headGazeAngle = this.smoothGazeX * 0.065;
-    const dragWiggle = state === 'Dragged' ? Math.sin(this.time * 9.5) * 0.12 : 0;
+    const dragWiggle = this.smoothDragWiggle;
 
     // Whole-body lean when running/walking or dangling from drag pendulum
     const moveLean =
@@ -271,11 +305,7 @@ export class ProceduralAnimator {
       pose.pelvis = { dy: breath * 1.6 };
       pose.chest = { scaleY: breathScaleY };
       pose.head = {
-        rotation:
-          headGazeAngle +
-          lookAroundAngle +
-          breath * 0.012 +
-          (state === 'HappyBounce' ? Math.sin(this.time * 12) * 0.06 : 0),
+        rotation: headGazeAngle + lookAroundAngle + breath * 0.012 + this.smoothBounceHead,
         dx: this.smoothGazeX * 2.5,
       };
       pose.earL = { rotation: -earSway };
@@ -305,7 +335,7 @@ export class ProceduralAnimator {
     const viewDef = this.rig.views[this.view];
     const maxIris = viewDef.maxIrisOffsetPx ?? 0;
     const irisOffset: Vec2 =
-      this.view === 'front' && canGaze
+      this.view === 'front'
         ? {
             x: this.smoothGazeX * maxIris,
             y: this.smoothGazeY * (maxIris * 0.7),
