@@ -1,0 +1,11 @@
+node_modules/
+dist/
+target/
+pnpm-lock.yaml
+apps/desktop/src-tauri/gen/
+scripts/extract-assets/out/
+scripts/extract-assets/work/
+scripts/extract-assets/debug/
+*.png
+*.webp
+*.md

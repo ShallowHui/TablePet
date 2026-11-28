@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+target/
+apps/desktop/src-tauri/gen/
+
+# Asset pipeline intermediate & debug artifacts
+scripts/extract-assets/out/
+scripts/extract-assets/work/
+scripts/extract-assets/debug/
+
+# Test & coverage
+coverage/
+
+# Environment & local overrides
+.env
+.env.*
+!.env.example
+*.local
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+
+# Local docs (kept locally, not tracked in git)
+GEMINI.md
+PROD.md
+PLAN.md
