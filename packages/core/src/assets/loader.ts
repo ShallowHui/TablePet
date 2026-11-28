@@ -20,7 +20,7 @@ async function loadImageSource(url: string): Promise<ImageBitmap | HTMLImageElem
       throw new Error(`Failed to fetch atlas image ${url}: HTTP ${res.status}`);
     }
     const blob = await res.blob();
-    return createImageBitmap(blob, { premultiplyAlpha: 'none' });
+    return createImageBitmap(blob, { premultiplyAlpha: 'premultiply' });
   }
 
   return new Promise<HTMLImageElement>((resolve, reject) => {

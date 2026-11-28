@@ -80,6 +80,7 @@ export class Canvas2DPetRenderer implements PetRenderer {
       if (Math.hypot(state.irisOffset.x, state.irisOffset.y) > 0.15) {
         const base = frames[`${view}_eyeBase`];
         const iris = frames[`${view}_iris`];
+        const lid = frames[`${view}_eyeLid`];
         if (base) this.drawAtlasFrame(base, fullMat, box.x, box.y, 1);
         if (iris) {
           this.drawAtlasFrame(
@@ -90,6 +91,7 @@ export class Canvas2DPetRenderer implements PetRenderer {
             1,
           );
         }
+        if (lid) this.drawAtlasFrame(lid, fullMat, box.x, box.y, 1);
       }
     } else {
       const expr = frames[`${view}_${state.expression}`];
@@ -108,6 +110,7 @@ export class Canvas2DPetRenderer implements PetRenderer {
     ctx.clearRect(0, 0, this.logicalW, this.logicalH);
 
     // Procedural contact shadow
+    const sizeRatio = this.assets.rig.logicalHeight / 200;
     const liftFactor = Math.max(0.45, 1 - Math.abs(state.jumpOffsetY) / 140);
     ctx.save();
     ctx.fillStyle = `rgba(30, 41, 78, ${(0.18 * liftFactor).toFixed(3)})`;
@@ -115,8 +118,8 @@ export class Canvas2DPetRenderer implements PetRenderer {
     ctx.ellipse(
       state.x,
       state.y,
-      44 * state.scale * liftFactor,
-      8 * state.scale * liftFactor,
+      44 * sizeRatio * state.scale * liftFactor,
+      8 * sizeRatio * state.scale * liftFactor,
       0,
       0,
       Math.PI * 2,

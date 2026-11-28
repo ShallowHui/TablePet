@@ -276,11 +276,21 @@ describe('extract-assets 1a pipeline', () => {
     }
     expect(() => assertNoFrameOverlap(frameMap)).not.toThrow();
 
-    // Generate all 12 SVG expression patches on synthetic face canvases
+    // Generate all 13 expression patches on synthetic face canvases (fill face + dark lash band)
     const front = createRgba(806, 925);
+    for (let y = 300; y < 470; y++) {
+      for (let x = 220; x < 520; x++) {
+        const p = (y * front.width + x) * 4;
+        const isLashBand = y >= 332 && y <= 362;
+        front.data[p] = isLashBand ? 45 : 230;
+        front.data[p + 1] = isLashBand ? 28 : 230;
+        front.data[p + 2] = isLashBand ? 34 : 240;
+        front.data[p + 3] = 255;
+      }
+    }
     const side = createRgba(615, 925);
     const patches = await generateExpressionPatches(front, side, '__nonexistent_overrides_dir__');
-    expect(patches).toHaveLength(12);
+    expect(patches).toHaveLength(13);
     for (const p of patches) {
       let opaquePixels = 0;
       for (let i = 3; i < p.image.data.length; i += 4) {

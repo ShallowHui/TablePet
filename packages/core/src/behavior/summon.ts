@@ -24,9 +24,9 @@ export function computeSafeSummonTarget(params: SafeSummonParams): Vec2 {
   const sideOffset = 48 * scale;
   const minClearance = 30 * scale;
 
-  const marginX = params.marginX ?? 68 * scale;
-  const marginTop = params.marginTop ?? 185 * scale;
-  const marginBottom = params.marginBottom ?? 24 * scale;
+  const marginX = params.marginX ?? 56 * scale;
+  const marginTop = params.marginTop ?? 140 * scale;
+  const marginBottom = params.marginBottom ?? 20 * scale;
 
   const minX = Math.min(viewportW * 0.5, marginX);
   const maxX = Math.max(viewportW * 0.5, viewportW - marginX);

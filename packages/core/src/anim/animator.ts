@@ -69,6 +69,9 @@ export class ProceduralAnimator {
 
   private time = 0;
   private stridePhase = 0;
+  private tailPhase = 0;
+  private breathPhase = 0;
+  private smoothTailAmp = 0.07;
   private walkBlend = 0;
   private runBlend = 0;
   private blushAlpha = 0;
@@ -188,20 +191,23 @@ export class ProceduralAnimator {
       expression = 'blink';
     }
 
-    // Breathing rhythm (slower during Sleep)
+    // Breathing rhythm (phase-accumulated so Sleep transitions never cause phase jumps)
     const breathSpeed = state === 'Sleep' ? 1.45 : 2.6;
-    const breath = Math.sin(this.time * breathSpeed);
+    this.breathPhase = (this.breathPhase + dt * breathSpeed) % (Math.PI * 2000);
+    const breath = Math.sin(this.breathPhase);
     const breathScaleY = 1 + breath * (state === 'Sleep' ? 0.014 : 0.018);
 
-    // Tail S-wave (3-segment phase-shifted chain)
+    // Tail S-wave (3-segment phase-shifted chain; integrate frequency instead of `time * freq`
+    // so Idle <-> Walk/Run speed changes stay C1-continuous with zero twitching)
     const tailFreq =
-      2.4 + this.walkBlend * 2.2 + this.runBlend * 3.8 + (state === 'HappyBounce' ? 4.5 : 0);
-    const tailAmp =
-      0.07 + this.walkBlend * 0.06 + this.runBlend * 0.09 + (state === 'HappyBounce' ? 0.1 : 0);
-    const tailBase = this.time * tailFreq;
-    const tail1Rot = Math.sin(tailBase) * tailAmp;
-    const tail2Rot = Math.sin(tailBase - 0.85) * (tailAmp * 1.25);
-    const tail3Rot = Math.sin(tailBase - 1.7) * (tailAmp * 1.5);
+      2.4 + this.walkBlend * 2.2 + this.runBlend * 3.8 + (state === 'HappyBounce' ? 4.2 : 0);
+    const targetTailAmp =
+      0.07 + this.walkBlend * 0.06 + this.runBlend * 0.09 + (state === 'HappyBounce' ? 0.09 : 0);
+    this.smoothTailAmp = damp(this.smoothTailAmp, targetTailAmp, 8, dt);
+    this.tailPhase = (this.tailPhase + dt * tailFreq) % (Math.PI * 2000);
+    const tail1Rot = Math.sin(this.tailPhase) * this.smoothTailAmp;
+    const tail2Rot = Math.sin(this.tailPhase - 0.85) * (this.smoothTailAmp * 1.25);
+    const tail3Rot = Math.sin(this.tailPhase - 1.7) * (this.smoothTailAmp * 1.5);
 
     // Secondary ear-fin & hair tip sway
     const earSway =

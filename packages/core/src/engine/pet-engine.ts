@@ -51,6 +51,7 @@ export interface TablePetHandle {
   setSummonMode(mode: SummonMode): void;
   setDebug(enabled: boolean): void;
   resetPosition(): void;
+  resetSettings(): void;
   openMenu(x?: number, y?: number): void;
   getSnapshot(): PetDebugSnapshot;
   destroy(): void;
@@ -222,7 +223,7 @@ export class PetEngine implements TablePetHandle {
           this.particles.spawn(
             'heart',
             this.fsm.x,
-            this.fsm.y - 165 * this.storeData.scale,
+            this.fsm.y - this.assets.rig.logicalHeight * 0.84 * this.storeData.scale,
             this.random,
           );
         },
@@ -535,10 +536,30 @@ export class PetEngine implements TablePetHandle {
     this.scheduleSave();
   }
 
+  resetSettings(): void {
+    this.storeData = {
+      scale: DEFAULT_STORE_DATA.scale,
+      roamEnabled: DEFAULT_STORE_DATA.roamEnabled,
+      summonMode: DEFAULT_STORE_DATA.summonMode,
+      lastAnchor: { ...DEFAULT_STORE_DATA.lastAnchor },
+    };
+    this.debug = false;
+    this.fsm.setScale(this.storeData.scale);
+    this.fsm.setRoamEnabled(this.storeData.roamEnabled);
+    this.fsm.x = this.storeData.lastAnchor.xRatio * this.viewportW;
+    this.fsm.y = this.storeData.lastAnchor.yRatio * this.viewportH;
+    this.fsm.recordInteraction();
+    this.squash.trigger(2.4);
+    this.menu.syncState(this.storeData);
+    this.reportHitRegions(true);
+    void this.persistNow();
+  }
+
   openMenu(x?: number, y?: number): void {
+    const h = this.assets.rig.logicalHeight * this.storeData.scale;
     this.menu.open(
-      x ?? this.fsm.x + 56 * this.storeData.scale,
-      y ?? this.fsm.y - 120 * this.storeData.scale,
+      x ?? this.fsm.x + h * 0.28,
+      y ?? this.fsm.y - h * 0.62,
       this.viewportW,
       this.viewportH,
     );

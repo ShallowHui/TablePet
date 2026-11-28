@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "logicalHeight": 200,
+  "logicalHeight": 147,
   "atlasCharHeight": 560,
   "sourceScale": 0.625,
   "sideDefaultFacing": "left",
@@ -105,7 +105,7 @@
         "width": 166.25,
         "height": 82.5
       },
-      "maxIrisOffsetPx": 2
+      "maxIrisOffsetPx": 2.6
     },
     "side": {
       "canvasW": 384,

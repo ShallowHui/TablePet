@@ -16,9 +16,9 @@ export interface InteractionHooks {
 
 const POKE_MAX_MS = 200;
 const DRAG_THRESHOLD_PX = 6;
-const GAZE_RADIUS_PX = 300;
+const GAZE_RADIUS_PX = 280;
 const PET_DECAY_TAU = 1.5; // 1.5s decay window for head-rub horizontal movement
-const PET_TRIGGER_DIST = 95; // px at 1.0x
+const PET_TRIGGER_DIST = 74; // px at 1.0x (147px base height)
 
 export class InteractionController {
   private readonly hooks: InteractionHooks;
@@ -174,7 +174,7 @@ export class InteractionController {
     const pos = this.hooks.getPetPosition();
     const scale = this.hooks.getPetScale();
     const headX = pos.x;
-    const headY = pos.y - 120 * scale;
+    const headY = pos.y - 88 * scale;
     const dx = this.lastCursorX - headX;
     const dy = this.lastCursorY - headY;
     const dist = Math.hypot(dx, dy);
@@ -205,6 +205,14 @@ export class InteractionController {
       this.pettingHoldTimer -= dt;
       if (this.pettingHoldTimer <= 0) {
         this.pettingActive = false;
+      }
+    }
+
+    if (this.hasCursor && !this.dragging) {
+      const hitRes = this.hooks.hitTest(this.lastCursorX, this.lastCursorY);
+      if (hitRes.hit !== this.hovered) {
+        this.hovered = hitRes.hit;
+        this.hooks.onHoverChange(this.hovered);
       }
     }
 

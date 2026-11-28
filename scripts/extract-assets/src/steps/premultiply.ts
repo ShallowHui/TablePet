@@ -33,7 +33,8 @@ export async function resamplePremultiplied(
     },
   )
     .resize(targetWidth, targetHeight, {
-      kernel: sharp.kernel.cubic,
+      // Mitchell-Netravali keeps crisp anime lineart without cubic's strong white edge ringing
+      kernel: sharp.kernel.mitchell,
       fit: 'fill',
     })
     .raw()
@@ -53,9 +54,10 @@ export async function resamplePremultiplied(
       continue;
     }
     const invA = 255 / aByte;
-    out[p] = Math.min(255, Math.round((data[p] ?? 0) * invA));
-    out[p + 1] = Math.min(255, Math.round((data[p + 1] ?? 0) * invA));
-    out[p + 2] = Math.min(255, Math.round((data[p + 2] ?? 0) * invA));
+    // Clamp premultiplied channels to aByte before un-premultiplying to suppress any ringing overshoot
+    out[p] = Math.min(255, Math.round(Math.min(data[p] ?? 0, aByte) * invA));
+    out[p + 1] = Math.min(255, Math.round(Math.min(data[p + 1] ?? 0, aByte) * invA));
+    out[p + 2] = Math.min(255, Math.round(Math.min(data[p + 2] ?? 0, aByte) * invA));
     out[p + 3] = aByte;
   }
 

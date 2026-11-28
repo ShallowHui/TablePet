@@ -73,8 +73,9 @@ varying vec2 v_uv;
 
 void main() {
   vec4 color = texture2D(u_tex, v_uv);
-  // Texture is uploaded premultiplied; scale all four channels together by u_alpha
-  gl_FragColor = color * u_alpha;
+  // Texture is uploaded strictly premultiplied; clamp rgb <= a defensively before scaling by u_alpha
+  vec4 safePremul = vec4(min(color.rgb, vec3(color.a)), color.a);
+  gl_FragColor = safePremul * u_alpha;
 }
 `;
 

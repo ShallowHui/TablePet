@@ -410,7 +410,7 @@ export async function buildCharacterAtlasAndRig(params: {
           },
         ],
         expressionBox: scRect(EXPRESSION_BOXES.front),
-        maxIrisOffsetPx: 2,
+        maxIrisOffsetPx: 2.6,
       },
       side: {
         canvasW: Math.round(params.viewSizes.side.width * sourceScale),
@@ -478,6 +478,15 @@ export async function buildCharacterAtlasAndRig(params: {
       },
     },
   };
+
+  // Zero RGB in fully transparent pixels before WebP encoding to prevent color bleed/leaks
+  for (let i = 0; i < atlasImage.data.length; i += 4) {
+    if ((atlasImage.data[i + 3] ?? 0) === 0) {
+      atlasImage.data[i] = 0;
+      atlasImage.data[i + 1] = 0;
+      atlasImage.data[i + 2] = 0;
+    }
+  }
 
   // 5. Write atlas.webp, atlas.json, rig.json
   await mkdir(dirname(params.outAtlasWebp), { recursive: true });

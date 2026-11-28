@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { selectViewWithHysteresis } from '../src/anim/animator.ts';
+import rigJson from '../assets/rig.json';
+import type { RigMetadata } from '../src/assets/types.ts';
+import { ProceduralAnimator, selectViewWithHysteresis } from '../src/anim/animator.ts';
 import { BehaviorFSM } from '../src/behavior/fsm.ts';
 import { BlankClickClassifier, computeSafeSummonTarget } from '../src/behavior/summon.ts';
 
@@ -149,5 +151,70 @@ describe('behavior FSM, summon placement, and click classifier', () => {
     // Moving down -> front
     const down = selectViewWithHysteresis(10, 100, 'side', false, 'left');
     expect(down).toEqual({ view: 'front', flipX: false });
+  });
+
+  it('keeps tail rotation continuous without twitching across Idle <-> Walk/Run transitions at high elapsed time', () => {
+    const animator = new ProceduralAnimator(rigJson as unknown as RigMetadata, () => 0.5);
+    const dt = 1 / 60;
+
+    // Warm up for 120 seconds in Idle (where naive `time * freq` would cause massive phase jump)
+    let prevTail1 = 0;
+    let prevTail2 = 0;
+    let prevTail3 = 0;
+    for (let i = 0; i < 120 * 60; i++) {
+      const out = animator.update({
+        dt,
+        state: 'Idle',
+        vx: 0,
+        vy: 0,
+        gazeX: 0,
+        gazeY: 0,
+        pettingActive: false,
+        bounceProgress: 0,
+        pendulumAngle: 0,
+      });
+      prevTail1 = out.pose.tail1?.rotation ?? 0;
+      prevTail2 = out.pose.tail2?.rotation ?? 0;
+      prevTail3 = out.pose.tail3?.rotation ?? 0;
+    }
+
+    // Transition Idle -> Walk -> Run -> Idle and assert bounded frame-to-frame tail angular velocity
+    const sequence: Array<{ state: 'Walk' | 'Run' | 'Idle'; vx: number; frames: number }> = [
+      { state: 'Walk', vx: 70, frames: 90 },
+      { state: 'Run', vx: 180, frames: 90 },
+      { state: 'Idle', vx: 0, frames: 90 },
+    ];
+
+    let maxStepDelta = 0;
+    for (const seg of sequence) {
+      for (let i = 0; i < seg.frames; i++) {
+        const out = animator.update({
+          dt,
+          state: seg.state,
+          vx: seg.vx,
+          vy: 0,
+          gazeX: 0,
+          gazeY: 0,
+          pettingActive: false,
+          bounceProgress: 0,
+          pendulumAngle: 0,
+        });
+        const t1 = out.pose.tail1?.rotation ?? 0;
+        const t2 = out.pose.tail2?.rotation ?? 0;
+        const t3 = out.pose.tail3?.rotation ?? 0;
+        maxStepDelta = Math.max(
+          maxStepDelta,
+          Math.abs(t1 - prevTail1),
+          Math.abs(t2 - prevTail2),
+          Math.abs(t3 - prevTail3),
+        );
+        prevTail1 = t1;
+        prevTail2 = t2;
+        prevTail3 = t3;
+      }
+    }
+
+    // Max physically smooth rotation per 1/60s frame is ~0.045 rad; phase-jump twitching would exceed 0.2+ rad
+    expect(maxStepDelta).toBeLessThan(0.08);
   });
 });

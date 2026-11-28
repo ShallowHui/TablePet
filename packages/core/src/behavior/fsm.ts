@@ -24,8 +24,8 @@ export interface BehaviorOptions {
   callbacks?: BehaviorCallbacks;
 }
 
-const WALK_SPEED = 78; // px/s at 1.0x
-const RUN_SPEED = 205; // px/s at 1.0x
+const WALK_SPEED = 68; // px/s at 1.0x
+const RUN_SPEED = 180; // px/s at 1.0x
 const ARRIVAL_EPS = 6;
 
 export class BehaviorFSM {
@@ -145,7 +145,7 @@ export class BehaviorFSM {
     this.target = null;
     this.isSummonMove = false;
     this.callbacks.onSquash?.(2.8);
-    this.callbacks.onSpawnParticle?.('heart', this.x, this.y - 165 * this.scale);
+    this.callbacks.onSpawnParticle?.('heart', this.x, this.y - 122 * this.scale);
     this.transition('HappyBounce', this.bounceDuration);
   }
 
@@ -173,17 +173,17 @@ export class BehaviorFSM {
   }
 
   private clampPosition(): void {
-    const mx = Math.min(this.viewportW * 0.45, 56 * this.scale);
-    const mTop = Math.min(this.viewportH * 0.45, 175 * this.scale);
-    const mBottom = Math.min(this.viewportH * 0.45, 16 * this.scale);
+    const mx = Math.min(this.viewportW * 0.45, 44 * this.scale);
+    const mTop = Math.min(this.viewportH * 0.45, 136 * this.scale);
+    const mBottom = Math.min(this.viewportH * 0.45, 14 * this.scale);
     this.x = clamp(this.x, mx, Math.max(mx, this.viewportW - mx));
     this.y = clamp(this.y, mTop, Math.max(mTop, this.viewportH - mBottom));
   }
 
   private pickRoamTarget(): Vec2 {
-    const mx = Math.min(this.viewportW * 0.4, 80 * this.scale);
-    const mTop = Math.min(this.viewportH * 0.4, 190 * this.scale);
-    const mBottom = Math.min(this.viewportH * 0.4, 30 * this.scale);
+    const mx = Math.min(this.viewportW * 0.4, 62 * this.scale);
+    const mTop = Math.min(this.viewportH * 0.4, 146 * this.scale);
+    const mBottom = Math.min(this.viewportH * 0.4, 24 * this.scale);
 
     const spanX = Math.max(1, this.viewportW - mx * 2);
     const spanY = Math.max(1, this.viewportH - mTop - mBottom);
@@ -221,7 +221,7 @@ export class BehaviorFSM {
         if (this.stateElapsed >= this.stateDuration) {
           const roll = this.random();
           if (roll < 0.06) {
-            this.callbacks.onSpawnParticle?.('heart', this.x, this.y - 165 * this.scale);
+            this.callbacks.onSpawnParticle?.('heart', this.x, this.y - 122 * this.scale);
             this.callbacks.onSquash?.(2.0);
             this.transition('HappyBounce', this.bounceDuration);
           } else if (roll < 0.24 || !this.roamEnabled) {
@@ -264,8 +264,8 @@ export class BehaviorFSM {
           this.zzzTimer = 2.0 + this.random() * 0.8;
           this.callbacks.onSpawnParticle?.(
             'zzz',
-            this.x + 18 * this.scale,
-            this.y - 172 * this.scale,
+            this.x + 15 * this.scale,
+            this.y - 128 * this.scale,
           );
         }
         break;

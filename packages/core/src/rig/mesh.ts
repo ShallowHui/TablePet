@@ -34,9 +34,12 @@ export function computeVertexBoneWeights(
   const headBone = bones.find((b) => b.name === 'head');
   const headIdx = headBone ? bones.indexOf(headBone) : -1;
 
-  // Crown protection: anything clearly above the head pivot belongs smoothly to `head`
-  // (plus ears when near ear pivots) so ahoge + headband move rigidly together without shearing.
+  // Crown + face protection: keep face/eye region and crown moving coherently with `head`
+  // so rigid head-mounted eye/expression patches stay pixel-locked without micro-seams.
   const crownBlend = headBone ? smoothstep(headBone.y - 25, headBone.y - 85, vy) : 0;
+  const faceDist = headBone ? Math.hypot((vx - headBone.x) * 0.85, vy - (headBone.y - 36)) : 999;
+  const faceLock = headBone ? 1 - smoothstep(68, 108, faceDist) : 0;
+  const headDominance = Math.max(crownBlend, faceLock);
 
   const scored: Array<{ idx: number; w: number }> = [];
 
@@ -47,11 +50,13 @@ export function computeVertexBoneWeights(
     const d = Math.hypot(vx - b.x, vy - b.y);
     let w = 1 - smoothstep(0, b.radius * 1.45, d);
 
-    if (headIdx >= 0 && crownBlend > 0) {
+    if (headIdx >= 0 && headDominance > 0) {
       if (b.name === 'head') {
-        w = Math.max(w, crownBlend * 1.4);
+        w = Math.max(w, headDominance * 1.8);
+      } else if (faceLock > 0.99) {
+        w = 0;
       } else if (!b.name.startsWith('ear')) {
-        w *= 1 - crownBlend * 0.92;
+        w *= 1 - headDominance * 0.96;
       }
     }
 

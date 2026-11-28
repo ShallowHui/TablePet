@@ -51,8 +51,8 @@ const SOURCES_SIDE_DIR = resolve(SCRIPT_DIR, 'sources/side');
 const OVERRIDES_DIR = resolve(SCRIPT_DIR, 'overrides');
 const CORE_ASSETS_DIR = resolve(REPO_ROOT, 'packages/core/assets');
 
-/** Decision D2: 1.0x logical height = 200px; atlas baked at 1.4x * 2DPR = 560px */
-const LOGICAL_HEIGHT = 200;
+/** Decision D2: 1.0x logical height = 147px (1.5x of 98px); atlas baked at 560px */
+const LOGICAL_HEIGHT = 147;
 const ATLAS_CHAR_HEIGHT = 560;
 
 /** Visually inspected candidate selections for Phase 1b source commit */

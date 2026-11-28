@@ -51,6 +51,81 @@ function createProgram(
   return prog;
 }
 
+/**
+ * Converts straight RGBA pixel data into strictly premultiplied RGBA bytes.
+ * Guarantees rgb = (0, 0, 0) whenever alpha = 0 so premultiplied WebGL blending
+ * (`ONE, ONE_MINUS_SRC_ALPHA`) can never additively leak transparent garbage RGB.
+ */
+export function premultiplyRgbaPixels(src: Uint8ClampedArray): Uint8Array {
+  const out = new Uint8Array(src.length);
+  for (let i = 0; i < src.length; i += 4) {
+    const a = src[i + 3] ?? 0;
+    if (a === 0) {
+      // out is zero-initialized
+      continue;
+    }
+    if (a === 255) {
+      out[i] = src[i] ?? 0;
+      out[i + 1] = src[i + 1] ?? 0;
+      out[i + 2] = src[i + 2] ?? 0;
+      out[i + 3] = 255;
+    } else {
+      out[i] = Math.round(((src[i] ?? 0) * a) / 255);
+      out[i + 1] = Math.round(((src[i + 1] ?? 0) * a) / 255);
+      out[i + 2] = Math.round(((src[i + 2] ?? 0) * a) / 255);
+      out[i + 3] = a;
+    }
+  }
+  return out;
+}
+
+function getSourceDimensions(source: TexImageSource): { width: number; height: number } | null {
+  if (typeof HTMLImageElement !== 'undefined' && source instanceof HTMLImageElement) {
+    return {
+      width: source.naturalWidth || source.width,
+      height: source.naturalHeight || source.height,
+    };
+  }
+  if ('width' in source && 'height' in source) {
+    const w = Number(source.width);
+    const h = Number(source.height);
+    if (w > 0 && h > 0) return { width: w, height: h };
+  }
+  return null;
+}
+
+/**
+ * Extracts strictly premultiplied RGBA pixels via an offscreen 2D canvas.
+ * WebGL ignores `UNPACK_PREMULTIPLY_ALPHA_WEBGL` for `ImageBitmap` sources by spec,
+ * so explicit pixel premultiplication avoids cross-browser/WebP transparent RGB leaks.
+ */
+function extractPremultipliedPixels(
+  source: TexImageSource,
+): { width: number; height: number; pixels: Uint8Array } | null {
+  if (typeof document === 'undefined') return null;
+  const dims = getSourceDimensions(source);
+  if (!dims || dims.width <= 0 || dims.height <= 0) return null;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = dims.width;
+  canvas.height = dims.height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+
+  ctx.clearRect(0, 0, dims.width, dims.height);
+  ctx.drawImage(source as CanvasImageSource, 0, 0, dims.width, dims.height);
+  try {
+    const imgData = ctx.getImageData(0, 0, dims.width, dims.height);
+    return {
+      width: dims.width,
+      height: dims.height,
+      pixels: premultiplyRgbaPixels(imgData.data),
+    };
+  } catch {
+    return null;
+  }
+}
+
 function uploadPremultipliedTexture(
   gl: WebGLRenderingContext,
   source: TexImageSource,
@@ -58,12 +133,30 @@ function uploadPremultipliedTexture(
   const tex = gl.createTexture();
   if (!tex) throw new Error('Failed to create WebGL texture');
   gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 1);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+
+  const premul = extractPremultipliedPixels(source);
+  if (premul) {
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA,
+      premul.width,
+      premul.height,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      premul.pixels,
+    );
+  } else {
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+  }
+
   gl.bindTexture(gl.TEXTURE_2D, null);
   return tex;
 }
@@ -381,6 +474,20 @@ export class WebGLPetRenderer implements PetRenderer {
     gl.bufferData(gl.ARRAY_BUFFER, q, gl.DYNAMIC_DRAW);
 
     const stride = 4 * 4;
+    if (
+      this.skinnedLoc.boneIndices >= 0 &&
+      this.skinnedLoc.boneIndices !== loc.pos &&
+      this.skinnedLoc.boneIndices !== loc.uv
+    ) {
+      gl.disableVertexAttribArray(this.skinnedLoc.boneIndices);
+    }
+    if (
+      this.skinnedLoc.boneWeights >= 0 &&
+      this.skinnedLoc.boneWeights !== loc.pos &&
+      this.skinnedLoc.boneWeights !== loc.uv
+    ) {
+      gl.disableVertexAttribArray(this.skinnedLoc.boneWeights);
+    }
     gl.enableVertexAttribArray(loc.pos);
     gl.vertexAttribPointer(loc.pos, 2, gl.FLOAT, false, stride, 0);
     gl.enableVertexAttribArray(loc.uv);
@@ -452,6 +559,7 @@ export class WebGLPetRenderer implements PetRenderer {
       if (offsetMag > 0.15) {
         const base = frames[`${view}_eyeBase`];
         const iris = frames[`${view}_iris`];
+        const lid = frames[`${view}_eyeLid`];
         if (base) this.drawExpressionPatch(base, view, state, modelToVp);
         if (iris) {
           this.drawExpressionPatch(
@@ -463,6 +571,7 @@ export class WebGLPetRenderer implements PetRenderer {
             state.irisOffset.y,
           );
         }
+        if (lid) this.drawExpressionPatch(lid, view, state, modelToVp);
       }
     } else {
       const exprFrame = frames[`${view}_${state.expression}`];
@@ -481,9 +590,10 @@ export class WebGLPetRenderer implements PetRenderer {
 
   private drawGroundShadow(state: RenderFrameState): void {
     if (!this.shadowTex) return;
+    const sizeRatio = this.assets.rig.logicalHeight / 200;
     const liftFactor = Math.max(0.45, 1 - Math.abs(state.jumpOffsetY) / 140);
-    const halfW = 46 * state.scale * liftFactor;
-    const halfH = 9 * state.scale * liftFactor;
+    const halfW = 46 * sizeRatio * state.scale * liftFactor;
+    const halfH = 9 * sizeRatio * state.scale * liftFactor;
     const cx = state.x;
     const cy = state.y;
 
