@@ -3,14 +3,25 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "module": "./dist/tablepet.es.js",
+  "main": "./dist/tablepet.iife.js",
   "exports": {
-    ".": "./src/index.ts"
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./widget": {
+      "types": "./src/widget.ts",
+      "default": "./src/widget.ts"
+    }
   },
   "scripts": {
+    "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "devDependencies": {
-    "jsdom": "^25.0.1"
+    "jsdom": "^25.0.1",
+    "vite": "^6.1.0"
   }
 }
