@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "updatedAt": "2026-11-28",
+  "layers": {
+    "sideBackLeg": {
+      "layer": "sideBackLeg",
+      "selectedCandidate": "cand-1.jpg",
+      "prompt": "Complete the far-side (back) leg in left-facing side profile matching the exact cel-shaded chibi maid style of the reference: smooth upper thigh extending upward to tuck inside the skirt, white ruffled lace sock, dark navy Mary Jane shoe with small gold bow. Pure white background, clean crisp dark outlines.",
+      "generatedDate": "2026-11-28",
+      "transform": {
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "ncc": 1
+      },
+      "score": 26.24
+    },
+    "sideFrontLeg": {
+      "layer": "sideFrontLeg",
+      "selectedCandidate": "cand-2.jpg",
+      "prompt": "Extend only the upper thigh of the near-side (front) leg smoothly upward so it tucks cleanly behind the skirt hem during walking animation. Preserve the visible lower thigh, white lace sock, and navy Mary Jane shoe with gold bow identically.",
+      "generatedDate": "2026-11-28",
+      "transform": {
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "ncc": 1
+      },
+      "score": 69.39
+    },
+    "sideBody": {
+      "layer": "sideBody",
+      "selectedCandidate": "cand-2.jpg",
+      "prompt": "In the side-view body, remove the hanging near-side arm and legs completely: reconstruct the dark navy pleated maid dress bodice and upper skirt behind the arm with matching subtle gold cross-star embroidery and white apron strap edge, and close the white ruffled petticoat underside and blue-gray whale tail belly line cleanly against a pure white background.",
+      "generatedDate": "2026-11-28",
+      "transform": {
+        "dx": 4,
+        "dy": 6,
+        "scale": 1.02,
+        "ncc": 0.9410542163581739
+      },
+      "score": 83.87
+    },
+    "sideArm": {
+      "layer": "sideArm",
+      "selectedCandidate": "cand-1.jpg",
+      "prompt": "Complete the top shoulder cap of the dark navy puff sleeve with white ruffled shoulder trim where the light-blue front hair strand originally overlapped it. Preserve the dark navy puff sleeve with gold star pattern, white ruffled cuff, and small chibi hand identically on a pure white background.",
+      "generatedDate": "2026-11-28",
+      "transform": {
+        "dx": 4,
+        "dy": -4,
+        "scale": 0.985,
+        "ncc": 0.49466460549982244
+      },
+      "score": 28.6
+    },
+    "sideCover": {
+      "layer": "sideCover",
+      "selectedCandidate": "derived-from-sideBody-and-original",
+      "prompt": "Clean up only the boundary edges of the foreground white ruffled petticoat hem and front light-blue hair strand so they seamlessly mask the leg roots and shoulder joint.",
+      "generatedDate": "2026-11-28",
+      "transform": {
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "ncc": 1
+      },
+      "score": 100,
+      "notes": "Petticoat hem sliced from leg-free sideBody; front hair strand from original side view."
+    }
+  }
+}
