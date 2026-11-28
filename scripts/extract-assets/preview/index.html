@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TablePet — Phase 1c 侧视 5 层动画预览验收</title>
+    <style>
+      :root {
+        --panel-bg: #181c27;
+        --panel-border: #2a3144;
+        --text: #e5e7eb;
+        --muted: #9ca3af;
+        --accent: #38bdf8;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        background: #0f131d;
+        color: var(--text);
+        display: grid;
+        grid-template-columns: 1fr 340px;
+        height: 100vh;
+        overflow: hidden;
+      }
+      .stage {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+      .stage.bg-dark {
+        background: #111827;
+      }
+      .stage.bg-light {
+        background: #ffffff;
+      }
+      .stage.bg-checker {
+        background-color: #d1d5db;
+        background-image:
+          linear-gradient(45deg, #9ca3af 25%, transparent 25%),
+          linear-gradient(-45deg, #9ca3af 25%, transparent 25%),
+          linear-gradient(45deg, transparent 75%, #9ca3af 75%),
+          linear-gradient(-45deg, transparent 75%, #9ca3af 75%);
+        background-size: 28px 28px;
+        background-position:
+          0 0,
+          0 14px,
+          14px -14px,
+          -14px 0;
+      }
+      .stage.bg-color {
+        background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 50%, #ec4899 100%);
+      }
+      .stage.bg-photo {
+        background-size: cover;
+        background-position: center;
+      }
+      canvas {
+        display: block;
+      }
+      .hud {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        padding: 6px 10px;
+        border-radius: 8px;
+        background: rgba(15, 23, 42, 0.78);
+        color: #e2e8f0;
+        font-size: 12px;
+        font-family: ui-monospace, monospace;
+        pointer-events: none;
+      }
+      .panel {
+        background: var(--panel-bg);
+        border-left: 1px solid var(--panel-border);
+        padding: 16px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+        color: #f8fafc;
+      }
+      .sub {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 2px;
+      }
+      .section {
+        border-top: 1px solid var(--panel-border);
+        padding-top: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .section-title {
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--accent);
+      }
+      .btn-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      button {
+        border: 1px solid #334155;
+        background: #1e293b;
+        color: var(--text);
+        border-radius: 6px;
+        padding: 5px 9px;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--accent);
+      }
+      button.active {
+        background: #0284c7;
+        border-color: #38bdf8;
+        color: #fff;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 12px;
+      }
+      .row input[type='range'] {
+        flex: 1;
+      }
+      .layer-item {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 8px;
+        border-radius: 6px;
+        background: #111622;
+        font-size: 12px;
+      }
+      .swatch {
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        display: inline-block;
+        margin-right: 6px;
+      }
+      .status-banner {
+        font-size: 12px;
+        padding: 8px 10px;
+        border-radius: 6px;
+        background: #111827;
+        border: 1px solid #334155;
+        color: #cbd5e1;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="stage" class="stage bg-dark">
+      <canvas id="canvas"></canvas>
+      <div id="hud" class="hud">Loading layers...</div>
+    </main>
+
+    <aside class="panel">
+      <div>
+        <h1>大肥鱼 · 侧视 5 层验收预览</h1>
+        <div class="sub">检查腿从裙内迈出、手臂从发缕下摆动是否无断层、无白边、无色差接缝</div>
+      </div>
+
+      <div id="status" class="status-banner">正在加载分层图片…</div>
+
+      <div class="section">
+        <div class="section-title">视图与数据源</div>
+        <div class="btn-row" id="viewBtns">
+          <button data-view="side" class="active">侧视 5 层动画</button>
+          <button data-view="front">正视去底</button>
+          <button data-view="back">背视去底</button>
+        </div>
+        <div class="btn-row" id="sourceBtns">
+          <button data-source="sources" class="active">AI 补全入库 (sources/side)</button>
+          <button data-source="raw">原始切片 (out/side-raw)</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">动作与慢放</div>
+        <div class="btn-row" id="modeBtns">
+          <button data-mode="walk" class="active">漫步 Walk</button>
+          <button data-mode="run">快跑 Run</button>
+          <button data-mode="rest">静止原位</button>
+          <button data-mode="manual">手动调角</button>
+        </div>
+        <div class="btn-row" id="speedBtns">
+          <button data-speed="0.1">0.1x 极慢</button>
+          <button data-speed="0.25">0.25x 慢放</button>
+          <button data-speed="0.5">0.5x</button>
+          <button data-speed="1" class="active">1.0x</button>
+          <button id="pauseBtn">暂停</button>
+          <button id="stepBtn">单帧 +</button>
+        </div>
+        <div class="row">
+          <label>缩放 <span id="scaleVal">0.72x</span></label>
+          <input id="scaleSlider" type="range" min="0.35" max="1.3" step="0.01" value="0.72" />
+        </div>
+        <div class="row">
+          <label><input id="flipCheck" type="checkbox" /> 水平镜像 (向右走 flipX)</label>
+          <label><input id="anchorsCheck" type="checkbox" /> 显示锚点</label>
+        </div>
+        <div class="row">
+          <label><input id="outlineCheck" type="checkbox" /> 图层轮廓高亮</label>
+        </div>
+      </div>
+
+      <div class="section" id="manualSection">
+        <div class="section-title">手动关节角度 (度)</div>
+        <div class="row">
+          <label>前腿 <span id="frontLegVal">0°</span></label>
+          <input id="frontLegSlider" type="range" min="-35" max="35" step="1" value="0" />
+        </div>
+        <div class="row">
+          <label>后腿 <span id="backLegVal">0°</span></label>
+          <input id="backLegSlider" type="range" min="-35" max="35" step="1" value="0" />
+        </div>
+        <div class="row">
+          <label>摆臂 <span id="armVal">0°</span></label>
+          <input id="armSlider" type="range" min="-42" max="42" step="1" value="0" />
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">背景切换</div>
+        <div class="btn-row" id="bgBtns">
+          <button data-bg="dark" class="active">深色</button>
+          <button data-bg="light">纯白</button>
+          <button data-bg="checker">棋盘格</button>
+          <button data-bg="color">彩色渐变</button>
+          <button id="photoBtn">图片背景…</button>
+        </div>
+        <input id="photoInput" type="file" accept="image/*" style="display: none" />
+      </div>
+
+      <div class="section">
+        <div class="section-title">侧视图层 (从底层到顶层)</div>
+        <div id="layerList"></div>
+        <div class="btn-row">
+          <button id="showAllBtn">全部显示</button>
+        </div>
+      </div>
+    </aside>
+
+    <script type="module">
+      const LAYERS = [
+        { name: 'sideBackLeg', label: '1. 远侧后腿 (sideBackLeg)', color: '#a855f7' },
+        { name: 'sideBody', label: '2. 主体躯干 (sideBody)', color: '#38bdf8' },
+        { name: 'sideFrontLeg', label: '3. 近侧前腿 (sideFrontLeg)', color: '#10b981' },
+        { name: 'sideArm', label: '4. 独立摆臂 (sideArm)', color: '#f59e0b' },
+        { name: 'sideCover', label: '5. 前景遮罩 (sideCover)', color: '#ef4444' },
+      ];
+
+      // Calibrated pixel anchors matching scripts/extract-assets/src/config/regions.ts
+      const ANCHORS = {
+        canvasW: 615,
+        canvasH: 925,
+        root: { x: 205, y: 906 },
+        shoulder: { x: 206, y: 525 },
+        hipFront: { x: 226, y: 768 },
+        hipBack: { x: 218, y: 768 },
+      };
+
+      const state = {
+        view: 'side',
+        source: 'sources',
+        mode: 'walk',
+        speed: 1,
+        paused: false,
+        phase: 0,
+        scale: 0.72,
+        flipX: false,
+        showAnchors: false,
+        showOutlines: false,
+        manual: { frontLeg: 0, backLeg: 0, arm: 0 },
+        visible: Object.fromEntries(LAYERS.map((l) => [l.name, true])),
+        images: {},
+        tintedOutlines: {},
+        staticViews: {},
+      };
+
+      const stage = document.getElementById('stage');
+      const canvas = document.getElementById('canvas');
+      const ctx = canvas.getContext('2d');
+      const hud = document.getElementById('hud');
+      const statusEl = document.getElementById('status');
+
+      function resizeCanvas() {
+        const rect = stage.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+        canvas.style.width = `${rect.width}px`;
+        canvas.style.height = `${rect.height}px`;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      function loadImage(url) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => reject(new Error(`Failed to load ${url}`));
+          img.src = `${url}?t=${Date.now()}`;
+        });
+      }
+
+      function buildOutlineCanvas(img, color) {
+        const off = document.createElement('canvas');
+        off.width = img.width;
+        off.height = img.height;
+        const octx = off.getContext('2d');
+        // Draw slightly dilated silhouette tinted with layer color, then punch out interior
+        const offsets = [
+          [-2, 0],
+          [2, 0],
+          [0, -2],
+          [0, 2],
+          [-2, -2],
+          [2, -2],
+          [-2, 2],
+          [2, 2],
+        ];
+        for (const [dx, dy] of offsets) {
+          octx.drawImage(img, dx, dy);
+        }
+        octx.globalCompositeOperation = 'source-in';
+        octx.fillStyle = color;
+        octx.fillRect(0, 0, off.width, off.height);
+        octx.globalCompositeOperation = 'destination-out';
+        octx.drawImage(img, 0, 0);
+        return off;
+      }
+
+      async function reloadLayers() {
+        const base = state.source === 'sources' ? '../sources/side' : '../out/side-raw';
+        statusEl.textContent = `正在从 ${base} 加载图层…`;
+        const loaded = {};
+        const outlines = {};
+        const missing = [];
+
+        for (const layer of LAYERS) {
+          try {
+            const img = await loadImage(`${base}/${layer.name}.png`);
+            loaded[layer.name] = img;
+            outlines[layer.name] = buildOutlineCanvas(img, layer.color);
+          } catch {
+            missing.push(layer.name);
+          }
+        }
+
+        state.images = loaded;
+        state.tintedOutlines = outlines;
+
+        for (const v of ['front', 'back']) {
+          try {
+            state.staticViews[v] = await loadImage(`../out/views/${v}.png`);
+          } catch {
+            // Optional view
+          }
+        }
+
+        if (missing.length > 0) {
+          statusEl.textContent = `缺少图层 (${missing.join(', ')})，可切换为原始切片检查。`;
+        } else {
+          statusEl.textContent = `已加载全部 5 层 (${state.source === 'sources' ? 'AI 补全入库版' : '原始切片版'})`;
+        }
+      }
+
+      // Build layer controls
+      const layerList = document.getElementById('layerList');
+      function renderLayerControls() {
+        layerList.innerHTML = '';
+        for (const layer of LAYERS) {
+          const item = document.createElement('div');
+          item.className = 'layer-item';
+          const chk = document.createElement('input');
+          chk.type = 'checkbox';
+          chk.checked = state.visible[layer.name];
+          chk.addEventListener('change', () => {
+            state.visible[layer.name] = chk.checked;
+          });
+
+          const label = document.createElement('span');
+          label.innerHTML = `<span class="swatch" style="background:${layer.color}"></span>${layer.label}`;
+
+          const solo = document.createElement('button');
+          solo.textContent = '单显';
+          solo.addEventListener('click', () => {
+            for (const l of LAYERS) state.visible[l.name] = l.name === layer.name;
+            renderLayerControls();
+          });
+
+          item.append(chk, label, solo);
+          layerList.append(item);
+        }
+      }
+      renderLayerControls();
+
+      document.getElementById('showAllBtn').addEventListener('click', () => {
+        for (const l of LAYERS) state.visible[l.name] = true;
+        renderLayerControls();
+      });
+
+      function bindButtonGroup(containerId, key, onChange) {
+        const container = document.getElementById(containerId);
+        container.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-' + key + ']');
+          if (!btn) return;
+          for (const b of container.querySelectorAll('button[data-' + key + ']')) {
+            b.classList.remove('active');
+          }
+          btn.classList.add('active');
+          onChange(btn.dataset[key]);
+        });
+      }
+
+      bindButtonGroup('viewBtns', 'view', (v) => {
+        state.view = v;
+      });
+      bindButtonGroup('sourceBtns', 'source', (v) => {
+        state.source = v;
+        reloadLayers();
+      });
+      bindButtonGroup('modeBtns', 'mode', (v) => {
+        state.mode = v;
+      });
+      bindButtonGroup('speedBtns', 'speed', (v) => {
+        state.speed = Number(v);
+      });
+      bindButtonGroup('bgBtns', 'bg', (v) => {
+        stage.style.backgroundImage = '';
+        stage.className = `stage bg-${v}`;
+      });
+
+      const pauseBtn = document.getElementById('pauseBtn');
+      pauseBtn.addEventListener('click', () => {
+        state.paused = !state.paused;
+        pauseBtn.textContent = state.paused ? '继续' : '暂停';
+        pauseBtn.classList.toggle('active', state.paused);
+      });
+      document.getElementById('stepBtn').addEventListener('click', () => {
+        state.paused = true;
+        pauseBtn.textContent = '继续';
+        pauseBtn.classList.add('active');
+        state.phase += 0.12;
+      });
+
+      const photoInput = document.getElementById('photoInput');
+      document.getElementById('photoBtn').addEventListener('click', () => photoInput.click());
+      photoInput.addEventListener('change', () => {
+        const file = photoInput.files?.[0];
+        if (!file) return;
+        const url = URL.createObjectURL(file);
+        stage.className = 'stage bg-photo';
+        stage.style.backgroundImage = `url("${url}")`;
+      });
+
+      const scaleSlider = document.getElementById('scaleSlider');
+      const scaleVal = document.getElementById('scaleVal');
+      scaleSlider.addEventListener('input', () => {
+        state.scale = Number(scaleSlider.value);
+        scaleVal.textContent = `${state.scale.toFixed(2)}x`;
+      });
+
+      document.getElementById('flipCheck').addEventListener('change', (e) => {
+        state.flipX = e.target.checked;
+      });
+      document.getElementById('anchorsCheck').addEventListener('change', (e) => {
+        state.showAnchors = e.target.checked;
+      });
+      document.getElementById('outlineCheck').addEventListener('change', (e) => {
+        state.showOutlines = e.target.checked;
+      });
+
+      function bindManualSlider(id, valId, key) {
+        const slider = document.getElementById(id);
+        const label = document.getElementById(valId);
+        slider.addEventListener('input', () => {
+          state.manual[key] = Number(slider.value);
+          label.textContent = `${slider.value}°`;
+          state.mode = 'manual';
+          for (const b of document.querySelectorAll('#modeBtns button')) {
+            b.classList.toggle('active', b.dataset.mode === 'manual');
+          }
+        });
+      }
+      bindManualSlider('frontLegSlider', 'frontLegVal', 'frontLeg');
+      bindManualSlider('backLegSlider', 'backLegVal', 'backLeg');
+      bindManualSlider('armSlider', 'armVal', 'arm');
+
+      function drawLayerWithPivot(name, pivot, angleRad, offsetX = 0, offsetY = 0) {
+        if (!state.visible[name]) return;
+        const img = state.images[name];
+        if (!img) return;
+
+        ctx.save();
+        ctx.translate(pivot.x + offsetX, pivot.y + offsetY);
+        ctx.rotate(angleRad);
+        ctx.translate(-pivot.x, -pivot.y);
+        ctx.drawImage(img, 0, 0);
+        if (state.showOutlines && state.tintedOutlines[name]) {
+          ctx.drawImage(state.tintedOutlines[name], 0, 0);
+        }
+        ctx.restore();
+      }
+
+      let lastTime = performance.now();
+      function frame(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        const freq = state.mode === 'run' ? 9.5 : 5.4;
+        if (!state.paused && (state.mode === 'walk' || state.mode === 'run')) {
+          state.phase += dt * freq * state.speed;
+        }
+
+        const w = stage.clientWidth;
+        const h = stage.clientHeight;
+        ctx.clearRect(0, 0, w, h);
+
+        if (state.view !== 'side') {
+          const img = state.staticViews[state.view];
+          if (img) {
+            ctx.save();
+            ctx.translate(w * 0.5, h * 0.5);
+            ctx.scale(state.scale, state.scale);
+            ctx.drawImage(img, -img.width * 0.5, -img.height * 0.5);
+            ctx.restore();
+          }
+          hud.textContent = `View: ${state.view} | Scale: ${state.scale.toFixed(2)}x`;
+          requestAnimationFrame(frame);
+          return;
+        }
+
+        const deg = Math.PI / 180;
+        let frontLegAng = 0;
+        let backLegAng = 0;
+        let armAng = 0;
+        let frontLegLift = 0;
+        let backLegLift = 0;
+        let bobY = 0;
+        let leanRad = 0;
+
+        if (state.mode === 'walk') {
+          const s = Math.sin(state.phase);
+          frontLegAng = s * 18 * deg;
+          backLegAng = -s * 18 * deg;
+          frontLegLift = Math.max(0, -Math.cos(state.phase)) * -7;
+          backLegLift = Math.max(0, Math.cos(state.phase)) * -7;
+          armAng = -s * 22 * deg;
+          bobY = -Math.abs(Math.sin(state.phase)) * 8;
+          leanRad = -2.5 * deg;
+        } else if (state.mode === 'run') {
+          const s = Math.sin(state.phase);
+          frontLegAng = s * 28 * deg;
+          backLegAng = -s * 28 * deg;
+          frontLegLift = Math.max(0, -Math.cos(state.phase)) * -12;
+          backLegLift = Math.max(0, Math.cos(state.phase)) * -12;
+          armAng = -s * 34 * deg;
+          bobY = -Math.abs(Math.sin(state.phase)) * 14;
+          leanRad = -6 * deg;
+        } else if (state.mode === 'manual') {
+          frontLegAng = state.manual.frontLeg * deg;
+          backLegAng = state.manual.backLeg * deg;
+          armAng = state.manual.arm * deg;
+        }
+
+        ctx.save();
+        // Ground contact shadow (runtime procedural oval)
+        const centerX = w * 0.5;
+        const groundY = h * 0.5 + ANCHORS.canvasH * 0.44 * state.scale;
+        ctx.save();
+        ctx.fillStyle = 'rgba(30, 41, 72, 0.18)';
+        ctx.beginPath();
+        ctx.ellipse(centerX, groundY, 95 * state.scale, 15 * state.scale, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Shared root transform (flipX happens at root so all 5 layers stay pixel-locked)
+        ctx.translate(centerX, groundY + bobY * state.scale);
+        ctx.scale(state.flipX ? -state.scale : state.scale, state.scale);
+        ctx.rotate(leanRad);
+        ctx.translate(-ANCHORS.root.x, -ANCHORS.root.y);
+
+        // Strict Z-order: sideBackLeg -> sideBody -> sideFrontLeg -> sideArm -> sideCover
+        drawLayerWithPivot('sideBackLeg', ANCHORS.hipBack, backLegAng, -4, backLegLift);
+        drawLayerWithPivot('sideBody', ANCHORS.root, 0, 0, 0);
+        drawLayerWithPivot('sideFrontLeg', ANCHORS.hipFront, frontLegAng, 0, frontLegLift);
+        drawLayerWithPivot('sideArm', ANCHORS.shoulder, armAng, 0, 0);
+        drawLayerWithPivot('sideCover', ANCHORS.root, 0, 0, 0);
+
+        if (state.showAnchors) {
+          for (const [label, pt] of Object.entries({
+            root: ANCHORS.root,
+            shoulder: ANCHORS.shoulder,
+            hipF: ANCHORS.hipFront,
+            hipB: ANCHORS.hipBack,
+          })) {
+            ctx.fillStyle = '#ec4899';
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.fillStyle = '#f472b6';
+            ctx.font = 'bold 14px monospace';
+            ctx.fillText(label, pt.x + 9, pt.y + 5);
+          }
+        }
+
+        ctx.restore();
+
+        hud.textContent = `Mode: ${state.mode} | Speed: ${state.speed}x | FrontLeg: ${(frontLegAng / deg).toFixed(1)}° | BackLeg: ${(backLegAng / deg).toFixed(1)}° | Arm: ${(armAng / deg).toFixed(1)}°`;
+        requestAnimationFrame(frame);
+      }
+
+      reloadLayers();
+      requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>
