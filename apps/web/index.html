@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DeepSeek「大肥鱼」— TablePet 在线互动桌宠</title>
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body data-bg="light">
+    <!-- 全视口艺术背景层（仅在海景模式可见，pointer-events: none 不阻挡空白处召唤） -->
+    <div class="scene-backdrop" aria-hidden="true">
+      <svg
+        class="scene-svg"
+        viewBox="0 0 1440 900"
+        preserveAspectRatio="xMidYMid slice"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <defs>
+          <linearGradient id="ocean-sky" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#0b1d3a" />
+            <stop offset="48%" stop-color="#173b73" />
+            <stop offset="100%" stop-color="#2c6eb5" />
+          </linearGradient>
+          <radialGradient id="moon-glow" cx="78%" cy="22%" r="36%">
+            <stop offset="0%" stop-color="#dbeafe" stop-opacity="0.52" />
+            <stop offset="55%" stop-color="#60a5fa" stop-opacity="0.16" />
+            <stop offset="100%" stop-color="#1e3a8a" stop-opacity="0" />
+          </radialGradient>
+          <linearGradient id="wave-1" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#1d4ed8" stop-opacity="0.32" />
+            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.22" />
+          </linearGradient>
+          <linearGradient id="wave-2" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#0f254a" stop-opacity="0.6" />
+            <stop offset="100%" stop-color="#1e40af" stop-opacity="0.45" />
+          </linearGradient>
+        </defs>
+        <rect width="1440" height="900" fill="url(#ocean-sky)" />
+        <rect width="1440" height="900" fill="url(#moon-glow)" />
+        <g fill="#fef08a" opacity="0.72">
+          <circle cx="190" cy="145" r="2.2" />
+          <circle cx="340" cy="95" r="1.5" />
+          <circle cx="520" cy="180" r="1.8" />
+          <circle cx="740" cy="110" r="2.4" />
+          <circle cx="980" cy="160" r="1.6" />
+          <circle cx="1230" cy="130" r="2.1" />
+          <circle cx="1310" cy="240" r="1.5" />
+          <circle cx="265" cy="295" r="1.4" />
+        </g>
+        <path
+          d="M0 640 C260 570 480 710 760 645 C1030 580 1240 675 1440 620 L1440 900 L0 900 Z"
+          fill="url(#wave-1)"
+        />
+        <path
+          d="M0 735 C310 685 570 790 890 730 C1140 685 1300 755 1440 725 L1440 900 L0 900 Z"
+          fill="url(#wave-2)"
+        />
+      </svg>
+    </div>
+
+    <!-- 左上角极简品牌与交互提示（不阻挡主舞台） -->
+    <header class="corner-brand" data-tablepet-ui="brand">
+      <div class="brand-line">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <h1 class="brand-name">大肥鱼</h1>
+        <span class="brand-tag">TablePet</span>
+      </div>
+      <p class="brand-hint">
+        单击空白慢走过来 · 双击快跑过来 · 戳一戳 / 摸头 / 拖拽拎起 · 右键呼出设置
+      </p>
+    </header>
+
+    <!-- 右上角渲染状态徽章与交互提示 -->
+    <aside class="corner-status" data-tablepet-ui="status" aria-live="polite">
+      <span id="status-state" class="status-pill">正在唤醒大肥鱼…</span>
+    </aside>
+
+    <!-- 嵌入代码弹层（在底部快捷栏上方轻巧展开） -->
+    <section
+      id="embed-panel"
+      class="embed-panel"
+      data-tablepet-ui="embed-panel"
+      hidden
+      aria-label="网页嵌入代码"
+    >
+      <div class="embed-header">
+        <div class="embed-tabs" role="tablist">
+          <button
+            type="button"
+            class="embed-tab is-active"
+            role="tab"
+            aria-selected="true"
+            data-snippet-mode="script"
+          >
+            一行脚本自动挂载
+          </button>
+          <button
+            type="button"
+            class="embed-tab"
+            role="tab"
+            aria-selected="false"
+            data-snippet-mode="element"
+          >
+            &lt;table-pet&gt; 自定义标签
+          </button>
+        </div>
+        <button type="button" id="embed-close" class="icon-close" aria-label="关闭代码面板">
+          ×
+        </button>
+      </div>
+      <pre class="embed-code"><code id="embed-code-text"></code></pre>
+      <div class="embed-footer">
+        <span class="embed-note">Shadow DOM 样式隔离，不阻断宿主页面点击与文字选择。</span>
+        <button type="button" id="embed-copy-btn" class="primary-btn">复制代码</button>
+      </div>
+    </section>
+
+    <!-- 底部居中悬浮快捷栏 -->
+    <nav class="floating-dock" data-tablepet-ui="dock" aria-label="体验页快捷控制栏">
+      <div class="dock-group" role="group" aria-label="切换预览背景">
+        <button type="button" class="dock-btn is-active" data-bg-btn="light">浅色</button>
+        <button type="button" class="dock-btn" data-bg-btn="dark">深色</button>
+        <button type="button" class="dock-btn" data-bg-btn="scene">海景</button>
+        <button type="button" class="dock-btn" data-bg-btn="grid">网格</button>
+      </div>
+
+      <span class="dock-divider" aria-hidden="true"></span>
+
+      <div class="dock-group">
+        <button type="button" id="btn-reset" class="dock-btn">重置位置</button>
+        <button type="button" id="btn-reset-all" class="dock-btn">还原所有设置</button>
+        <button type="button" id="btn-menu" class="dock-btn">设置菜单</button>
+        <button type="button" id="btn-embed" class="dock-btn" aria-expanded="false">
+          嵌入代码
+        </button>
+        <button type="button" id="btn-debug" class="dock-btn" hidden>骨骼调试</button>
+        <a href="./embed-demo.html" class="dock-link">嵌入演示</a>
+      </div>
+    </nav>
+
+    <!-- 桌宠挂载容器 -->
+    <div id="pet-stage"></div>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

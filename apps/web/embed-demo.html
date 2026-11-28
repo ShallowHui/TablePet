@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TablePet 网页挂件嵌入演示 — 模拟个人博客</title>
+    <style>
+      /* 刻意编写较强侵入性的宿主全局样式，验证 <table-pet> Shadow DOM 完全隔离 */
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: #f5f2eb;
+        color: #1f2421;
+        font-family: 'Songti SC', 'Noto Serif SC', Georgia, serif;
+        line-height: 1.85;
+      }
+
+      button,
+      input,
+      select {
+        font-family: inherit;
+        border-radius: 0;
+        border: 2px solid #2b2d42;
+      }
+
+      .blog-header {
+        border-bottom: 1px solid #d9d3c5;
+        background: #faf8f3;
+      }
+
+      .blog-header-inner {
+        max-width: 780px;
+        margin: 0 auto;
+        padding: 18px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+
+      .site-title {
+        font-size: 18px;
+        font-weight: 700;
+        color: #1d3557;
+        text-decoration: none;
+      }
+
+      .back-link {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        font-size: 13px;
+        color: #2563eb;
+        text-decoration: none;
+        padding: 6px 12px;
+        border: 1px solid rgba(37, 99, 235, 0.3);
+        border-radius: 8px;
+      }
+
+      .back-link:hover {
+        background: rgba(37, 99, 235, 0.08);
+      }
+
+      .article {
+        max-width: 780px;
+        margin: 0 auto;
+        padding: 44px 24px 120px;
+      }
+
+      .article-meta {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        font-size: 13px;
+        color: #6b7280;
+        margin-bottom: 10px;
+      }
+
+      .article h1 {
+        margin: 0 0 20px;
+        font-size: clamp(26px, 4vw, 34px);
+        line-height: 1.3;
+        color: #111827;
+      }
+
+      .article p {
+        margin: 0 0 18px;
+        font-size: 16.5px;
+      }
+
+      .code-box {
+        margin: 24px 0;
+        padding: 16px 18px;
+        background: #1c2433;
+        color: #e5edf8;
+        font-family: 'JetBrains Mono', Consolas, ui-monospace, monospace;
+        font-size: 13px;
+        line-height: 1.6;
+        overflow-x: auto;
+        border-left: 4px solid #3b82f6;
+      }
+
+      .sandbox-card {
+        margin: 28px 0;
+        padding: 20px 22px;
+        background: #ffffff;
+        border: 1px solid #d9d3c5;
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+      }
+
+      .sandbox-card h2 {
+        margin: 0 0 10px;
+        font-size: 16px;
+        color: #111827;
+      }
+
+      .sandbox-card p {
+        font-size: 14px;
+        color: #4b5563;
+        margin: 0 0 14px;
+      }
+
+      .controls-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .host-btn {
+        padding: 8px 14px;
+        background: #1d3557;
+        color: #ffffff;
+        cursor: pointer;
+        font-size: 13px;
+      }
+
+      .host-btn:hover {
+        background: #274775;
+      }
+
+      .host-input {
+        padding: 8px 10px;
+        font-size: 13px;
+        min-width: 220px;
+        background: #fafaf9;
+      }
+
+      .counter-out {
+        font-size: 13px;
+        color: #1d4ed8;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="blog-header">
+      <div class="blog-header-inner">
+        <a class="site-title" href="./embed-demo.html">海风笔记 · 个人博客演示</a>
+        <a class="back-link" href="./index.html">返回体验页</a>
+      </div>
+    </header>
+
+    <main class="article">
+      <div class="article-meta">嵌入集成示例 · Web Component + Shadow DOM</div>
+      <h1>只用一行代码，在你的博客里养一只 DeepSeek「大肥鱼」</h1>
+
+      <p>
+        这是一个模拟个人博客的文章页面。本页已通过页面底部的一行脚本自动挂载了
+        <code>&lt;table-pet&gt;</code>
+        挂件。你可以像平常阅读文章一样随意滚动、选中任意一段文字、点击下方按钮或填写输入框，同时在空白处单击（慢走）或双击（快跑）招呼大肥鱼过来陪你阅读。
+      </p>
+
+      <pre
+        class="code-box"
+      ><code>&lt;script src="./widget/tablepet.iife.js" data-auto-mount&gt;&lt;/script&gt;</code></pre>
+
+      <p>
+        挂件的画布层与右键菜单均运行在独立的 Shadow DOM 中，且默认开启
+        <code>pointer-events: none</code>
+        动态热区穿透：只有当指针真正移到大肥鱼像素轮廓或已展开的右键菜单上时才会接管事件，日常浏览与复制正文完全无干扰。
+      </p>
+
+      <section class="sandbox-card" aria-label="宿主页面交互与样式隔离验证">
+        <h2>宿主页面交互验证区</h2>
+        <p>
+          本页全局 CSS 强制把所有 <code>button / input / select</code> 设为直角与 2px
+          粗边框。右键点击大肥鱼打开设置卡片，可确认挂件菜单样式完全不受宿主 CSS
+          污染；点击下方按钮也不会误触发空白处召唤。
+        </p>
+        <div class="controls-row">
+          <button type="button" id="host-like-btn" class="host-btn">给文章点赞</button>
+          <span id="host-like-count" class="counter-out">当前获赞：0</span>
+          <input type="text" class="host-input" placeholder="在这里输入文字，验证键盘与聚焦正常…" />
+          <button type="button" id="host-toggle-scale" class="host-btn">切换挂件 scale 属性</button>
+        </div>
+      </section>
+
+      <p>
+        如果你想更精细地控制初始缩放、是否开启自由漫游、或者隔离存储命名空间，也可以直接写入自定义元素属性，例如：
+        <code
+          >&lt;table-pet scale="0.9" roam="true" summon="global_click"
+          namespace="my-blog"&gt;&lt;/table-pet&gt;</code
+        >。
+      </p>
+    </main>
+
+    <script>
+      (function () {
+        var count = 0;
+        var likeBtn = document.getElementById('host-like-btn');
+        var likeOut = document.getElementById('host-like-count');
+        var scaleBtn = document.getElementById('host-toggle-scale');
+        var scales = ['0.85', '1.0', '1.2'];
+        var scaleIdx = 1;
+
+        if (likeBtn && likeOut) {
+          likeBtn.addEventListener('click', function () {
+            count += 1;
+            likeOut.textContent = '当前获赞：' + count;
+          });
+        }
+
+        if (scaleBtn) {
+          scaleBtn.addEventListener('click', function () {
+            var pet = document.querySelector('table-pet');
+            if (!pet) return;
+            scaleIdx = (scaleIdx + 1) % scales.length;
+            pet.setAttribute('scale', scales[scaleIdx]);
+            scaleBtn.textContent = '已切换 scale=' + scales[scaleIdx];
+          });
+        }
+      })();
+    </script>
+
+    <!-- 一行代码嵌入大肥鱼挂件 -->
+    <script src="./widget/tablepet.iife.js" data-auto-mount data-namespace="embed-demo"></script>
+  </body>
+</html>

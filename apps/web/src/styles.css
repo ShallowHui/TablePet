@@ -1,0 +1,411 @@
+:root {
+  --bg-light: #f6f9fc;
+  --bg-dark: #0b1528;
+  --ink-primary: #102447;
+  --ink-muted: #4b6184;
+  --accent-whale: #2563eb;
+  --accent-whale-hover: #1d4ed8;
+  --accent-star: #eab308;
+  --surface-dock: rgba(255, 255, 255, 0.86);
+  --surface-border: rgba(37, 99, 235, 0.16);
+  --surface-shadow: 0 12px 32px rgba(16, 36, 71, 0.12), 0 2px 6px rgba(16, 36, 71, 0.06);
+  --code-bg: #0f1b33;
+  --code-ink: #e2e8f0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family:
+    'PingFang SC',
+    'Hiragino Sans GB',
+    'HarmonyOS Sans SC',
+    'Microsoft YaHei',
+    system-ui,
+    -apple-system,
+    sans-serif;
+  color: var(--ink-primary);
+  background-color: var(--bg-light);
+  transition:
+    background-color 0.28s ease,
+    color 0.28s ease;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 4 种预览背景 */
+body[data-bg='light'] {
+  background-color: var(--bg-light);
+  background-image: radial-gradient(circle at 18% 12%, rgba(191, 219, 254, 0.42), transparent 46%);
+}
+
+body[data-bg='dark'] {
+  background-color: var(--bg-dark);
+  background-image: radial-gradient(circle at 80% 18%, rgba(37, 99, 235, 0.22), transparent 48%);
+  color: #e2ecff;
+  --ink-primary: #e8f0ff;
+  --ink-muted: #9eb3d6;
+  --surface-dock: rgba(15, 29, 54, 0.84);
+  --surface-border: rgba(96, 165, 250, 0.24);
+  --surface-shadow: 0 14px 36px rgba(2, 8, 23, 0.5), 0 2px 8px rgba(2, 8, 23, 0.35);
+}
+
+body[data-bg='scene'] {
+  background-color: #0b1d3a;
+  color: #eef5ff;
+  --ink-primary: #eef5ff;
+  --ink-muted: #b7cef0;
+  --surface-dock: rgba(12, 27, 54, 0.78);
+  --surface-border: rgba(147, 197, 253, 0.28);
+  --surface-shadow: 0 16px 38px rgba(4, 12, 30, 0.45);
+}
+
+body[data-bg='grid'] {
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+    linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+    linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+  background-size: 24px 24px;
+  background-position:
+    0 0,
+    0 12px,
+    12px -12px,
+    -12px 0;
+}
+
+.scene-backdrop {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.32s ease;
+  z-index: 0;
+}
+
+body[data-bg='scene'] .scene-backdrop {
+  opacity: 1;
+}
+
+.scene-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* 左上角轻量化品牌标识 */
+.corner-brand {
+  position: fixed;
+  top: 22px;
+  left: 26px;
+  z-index: 10;
+  max-width: min(460px, calc(100vw - 180px));
+  pointer-events: auto;
+  user-select: none;
+}
+
+.brand-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #38bdf8, var(--accent-whale));
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+}
+
+.brand-name {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink-primary);
+}
+
+.brand-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--accent-whale);
+}
+
+body[data-bg='dark'] .brand-tag,
+body[data-bg='scene'] .brand-tag {
+  background: rgba(96, 165, 250, 0.2);
+  color: #93c5fd;
+}
+
+.brand-hint {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+/* 右上角状态徽章 */
+.corner-status {
+  position: fixed;
+  top: 22px;
+  right: 26px;
+  z-index: 10;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface-dock);
+  border: 1px solid var(--surface-border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--ink-muted);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+}
+
+.status-pill::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-star);
+}
+
+/* 底部悬浮快捷栏 */
+.floating-dock {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 16px;
+  background: var(--surface-dock);
+  border: 1px solid var(--surface-border);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: var(--surface-shadow);
+  max-width: calc(100vw - 24px);
+  overflow-x: auto;
+}
+
+.dock-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.dock-divider {
+  width: 1px;
+  height: 20px;
+  background: var(--surface-border);
+  flex-shrink: 0;
+}
+
+.dock-btn,
+.dock-link {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  padding: 8px 11px;
+  border-radius: 10px;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.dock-btn:hover,
+.dock-link:hover {
+  background: rgba(37, 99, 235, 0.1);
+}
+
+.dock-btn:focus-visible,
+.dock-link:focus-visible,
+.embed-tab:focus-visible,
+.primary-btn:focus-visible,
+.icon-close:focus-visible {
+  outline: 2px solid var(--accent-whale);
+  outline-offset: 2px;
+}
+
+.dock-btn.is-active {
+  background: var(--accent-whale);
+  color: #ffffff;
+}
+
+.dock-link {
+  color: var(--accent-whale);
+  font-weight: 600;
+}
+
+body[data-bg='dark'] .dock-link,
+body[data-bg='scene'] .dock-link {
+  color: #93c5fd;
+}
+
+/* 嵌入代码展开抽屉 */
+.embed-panel {
+  position: fixed;
+  left: 50%;
+  bottom: 84px;
+  transform: translateX(-50%);
+  z-index: 25;
+  width: min(620px, calc(100vw - 28px));
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--surface-dock);
+  border: 1px solid var(--surface-border);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--surface-shadow);
+}
+
+.embed-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.embed-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(148, 163, 184, 0.16);
+}
+
+.embed-tab {
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 6px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.embed-tab.is-active {
+  background: var(--accent-whale);
+  color: #ffffff;
+}
+
+.icon-close {
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 20px;
+  line-height: 1;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.icon-close:hover {
+  background: rgba(148, 163, 184, 0.18);
+  color: var(--ink-primary);
+}
+
+.embed-code {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--code-bg);
+  color: var(--code-ink);
+  font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-x: auto;
+  user-select: text;
+}
+
+.embed-footer {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.embed-note {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.primary-btn {
+  border: none;
+  border-radius: 9px;
+  padding: 7px 14px;
+  background: var(--accent-whale);
+  color: #ffffff;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.primary-btn:hover {
+  background: var(--accent-whale-hover);
+}
+
+@media (max-width: 680px) {
+  .corner-brand {
+    top: 14px;
+    left: 16px;
+    max-width: calc(100vw - 32px);
+  }
+  .corner-status {
+    display: none;
+  }
+  .floating-dock {
+    bottom: 14px;
+    padding: 6px 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body,
+  .scene-backdrop,
+  .dock-btn,
+  .dock-link,
+  .primary-btn {
+    transition: none;
+  }
+}
