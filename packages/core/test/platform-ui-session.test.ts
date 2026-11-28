@@ -1,0 +1,164 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { SessionTimer } from '../src/engine/session-timer.ts';
+import { InteractionController } from '../src/interaction/controller.ts';
+import { BrowserStorageAdapter, validateAndMigrateStoreData } from '../src/platform/storage.ts';
+import { DEFAULT_STORE_DATA } from '../src/platform/types.ts';
+import { formatCompanionDuration } from '../src/ui/format.ts';
+import { PetContextMenu } from '../src/ui/menu.ts';
+
+describe('storage, session timer, formatting, menu, and interactions', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it('validates, clamps, migrates store data and warns on corruption without storing duration', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const clamped = validateAndMigrateStoreData({
+      scale: 2.5,
+      roamEnabled: false,
+      summonMode: 'invalid_mode',
+      lastAnchor: { xRatio: -1, yRatio: 5 },
+      companionSeconds: 9999,
+    });
+    expect(clamped.scale).toBe(1.4);
+    expect(clamped.roamEnabled).toBe(false);
+    expect(clamped.summonMode).toBe(DEFAULT_STORE_DATA.summonMode);
+    expect(clamped.lastAnchor.xRatio).toBe(0.05);
+    expect(clamped.lastAnchor.yRatio).toBe(0.95);
+    expect('companionSeconds' in clamped).toBe(false);
+
+    const adapter = new BrowserStorageAdapter('test-ns');
+    await adapter.save(clamped);
+    const savedRaw = window.localStorage.getItem('tablepet:v1:test-ns')!;
+    expect(savedRaw).not.toContain('companion');
+    expect(await adapter.load()).toEqual(clamped);
+
+    // Corrupted JSON falls back cleanly with console.warn
+    window.localStorage.setItem('tablepet:v1:test-ns', '{corrupt json');
+    expect(await adapter.load()).toBeNull();
+    expect(warnSpy).toHaveBeenCalled();
+    warnSpy.mockRestore();
+  });
+
+  it('formats companion session duration naturally', () => {
+    expect(formatCompanionDuration(0)).toBe('已陪伴你 0 秒');
+    expect(formatCompanionDuration(42)).toBe('已陪伴你 42 秒');
+    expect(formatCompanionDuration(60)).toBe('已陪伴你 1 分钟');
+    expect(formatCompanionDuration(18 * 60 + 5)).toBe('已陪伴你 18 分钟');
+    expect(formatCompanionDuration(3600)).toBe('已陪伴你 1 小时');
+    expect(formatCompanionDuration(3600 + 42 * 60 + 19)).toBe('已陪伴你 1 小时 42 分钟');
+  });
+
+  it('tracks in-memory session time with pause/resume and never touches localStorage', () => {
+    let nowMs = 10_000;
+    const timer = new SessionTimer(() => nowMs);
+    expect(timer.getElapsedSeconds()).toBe(0);
+
+    nowMs += 45_000;
+    expect(timer.getElapsedSeconds()).toBe(45);
+
+    timer.pause();
+    nowMs += 120_000; // Hidden tab time must not be counted
+    expect(timer.getElapsedSeconds()).toBe(45);
+
+    timer.resume();
+    nowMs += 20_000;
+    expect(timer.getElapsedSeconds()).toBe(65);
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  it('renders Shadow DOM context menu and respects capabilities.exit', () => {
+    const scaleChanges: number[] = [];
+    const roamChanges: boolean[] = [];
+    const exitSpy = vi.fn();
+
+    const menu = new PetContextMenu(
+      document.body,
+      { exit: true, modifierSummon: true, globalClick: true },
+      DEFAULT_STORE_DATA,
+      {
+        getSessionSeconds: () => 3600 + 42 * 60,
+        onScaleChange: (s) => scaleChanges.push(s),
+        onRoamChange: (r) => roamChanges.push(r),
+        onSummonModeChange: () => {},
+        onExit: exitSpy,
+        onVisibilityChange: () => {},
+      },
+    );
+
+    menu.open(300, 300, 1280, 720);
+    expect(menu.openState).toBe(true);
+
+    const shadow = menu.host.shadowRoot!;
+    expect(shadow.querySelector('.duration')?.textContent).toBe('已陪伴你 1 小时 42 分钟');
+    const exitBtn = shadow.querySelector('.exit-btn') as HTMLButtonElement | null;
+    expect(exitBtn).not.toBeNull();
+    exitBtn?.click();
+    expect(exitSpy).toHaveBeenCalledTimes(1);
+    expect(menu.openState).toBe(false);
+
+    menu.destroy();
+
+    // When capabilities.exit is false (Web/Widget), exit button is omitted
+    const webMenu = new PetContextMenu(
+      document.body,
+      { exit: false, modifierSummon: false, globalClick: true },
+      DEFAULT_STORE_DATA,
+      {
+        getSessionSeconds: () => 12,
+        onScaleChange: () => {},
+        onRoamChange: () => {},
+        onSummonModeChange: () => {},
+        onVisibilityChange: () => {},
+      },
+    );
+    expect(webMenu.host.shadowRoot?.querySelector('.exit-btn')).toBeNull();
+    webMenu.destroy();
+    expect(scaleChanges).toEqual([]);
+    expect(roamChanges).toEqual([]);
+  });
+
+  it('recognizes poke, drag, and head petting gestures accurately', () => {
+    let nowMs = 0;
+    const events: string[] = [];
+    const ctrl = new InteractionController(
+      {
+        hitTest: (_x, y) => ({ hit: true, hitHead: y < 250 }),
+        getPetPosition: () => ({ x: 300, y: 350 }),
+        getPetScale: () => 1,
+        onHoverChange: () => {},
+        onPoke: () => events.push('poke'),
+        onPettingHeart: () => events.push('pet-heart'),
+        onDragStart: () => events.push('drag-start'),
+        onDragMove: () => {},
+        onDragEnd: () => events.push('drag-end'),
+        onContextMenu: () => events.push('menu'),
+        onAnyInteraction: () => {},
+      },
+      () => nowMs,
+    );
+
+    // Quick click (<200ms, <6px) -> poke
+    ctrl.handlePointerDown(300, 300, 0, 1);
+    nowMs += 90;
+    ctrl.handlePointerUp(302, 301, 1);
+    expect(events).toEqual(['poke']);
+
+    // Hold + move >= 6px -> drag
+    ctrl.handlePointerDown(300, 300, 0, 2);
+    nowMs += 40;
+    ctrl.handlePointerMove(320, 305, 2);
+    nowMs += 40;
+    ctrl.handlePointerUp(320, 305, 2);
+    expect(events).toEqual(['poke', 'drag-start', 'drag-end']);
+
+    // Horizontal rubbing across head zone -> triggers pettingActive + heart
+    ctrl.handleCursorMove(260, 200);
+    ctrl.handleCursorMove(310, 200);
+    ctrl.handleCursorMove(260, 200);
+    ctrl.handleCursorMove(310, 200);
+    expect(ctrl.pettingActive).toBe(true);
+    expect(events).toContain('pet-heart');
+  });
+});
