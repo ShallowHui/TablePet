@@ -267,10 +267,7 @@ export class PetEngine implements TablePetHandle {
     this.cleanups.push(() => window.removeEventListener('resize', onResize));
 
     const onVisibility = () => {
-      if (document.hidden) {
-        this.sessionTimer.pause();
-      } else {
-        this.sessionTimer.resume();
+      if (!document.hidden) {
         this.lastFrameMs = this.clock();
       }
     };

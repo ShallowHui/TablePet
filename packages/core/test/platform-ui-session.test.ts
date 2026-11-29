@@ -50,7 +50,7 @@ describe('storage, session timer, formatting, menu, and interactions', () => {
     expect(formatCompanionDuration(3600 + 42 * 60 + 19)).toBe('已陪伴你 1 小时 42 分钟');
   });
 
-  it('tracks in-memory session time with pause/resume and never touches localStorage', () => {
+  it('tracks continuous in-memory session time from start and never touches localStorage', () => {
     let nowMs = 10_000;
     const timer = new SessionTimer(() => nowMs);
     expect(timer.getElapsedSeconds()).toBe(0);
@@ -58,13 +58,12 @@ describe('storage, session timer, formatting, menu, and interactions', () => {
     nowMs += 45_000;
     expect(timer.getElapsedSeconds()).toBe(45);
 
-    timer.pause();
-    nowMs += 120_000; // Hidden tab time must not be counted
-    expect(timer.getElapsedSeconds()).toBe(45);
+    nowMs += 120_000;
+    expect(timer.getElapsedSeconds()).toBe(165);
 
-    timer.resume();
-    nowMs += 20_000;
-    expect(timer.getElapsedSeconds()).toBe(65);
+    // Defensive check: non-monotonic clock never yields negative seconds
+    nowMs = 5_000;
+    expect(timer.getElapsedSeconds()).toBe(0);
     expect(window.localStorage.length).toBe(0);
   });
 
