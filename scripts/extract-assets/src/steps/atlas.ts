@@ -13,6 +13,8 @@ export interface AtlasInputFrame {
   anchor: Point;
   /** Optional placement offset in parent view coordinates (used by expression patches) */
   viewOffset?: Point;
+  /** Parent view name so expression patches resample on the parent's exact pixel grid */
+  parentView?: 'front' | 'side';
 }
 
 export interface PackedAtlasFrame {
@@ -239,6 +241,48 @@ export async function buildCharacterAtlasAndRig(params: {
   }> = [];
 
   for (const input of params.frames) {
+    if (input.parentView && input.viewOffset) {
+      // Bug fix: resample expression patches on their parent view's full canvas so subpixel phase
+      // and rounded scale match the base artwork 1:1 (preventing 0.75px drift & vertical stretch).
+      const parentSize = params.viewSizes[input.parentView];
+      const parentScaledW = Math.max(1, Math.round(parentSize.width * sourceScale));
+      const parentScaledH = Math.max(1, Math.round(parentSize.height * sourceScale));
+      const fullCanvas = createRgba(parentSize.width, parentSize.height);
+      const ox = Math.round(input.viewOffset.x);
+      const oy = Math.round(input.viewOffset.y);
+      for (let y = 0; y < input.image.height; y++) {
+        const dy = oy + y;
+        if (dy < 0 || dy >= parentSize.height) continue;
+        for (let x = 0; x < input.image.width; x++) {
+          const dx = ox + x;
+          if (dx < 0 || dx >= parentSize.width) continue;
+          const sp = (y * input.image.width + x) * 4;
+          const dp = (dy * parentSize.width + dx) * 4;
+          fullCanvas.data[dp] = input.image.data[sp]!;
+          fullCanvas.data[dp + 1] = input.image.data[sp + 1]!;
+          fullCanvas.data[dp + 2] = input.image.data[sp + 2]!;
+          fullCanvas.data[dp + 3] = input.image.data[sp + 3]!;
+        }
+      }
+      const resized = await resamplePremultiplied(fullCanvas, parentScaledW, parentScaledH);
+      const bounds = extractOpaqueBounds(resized, 4) ?? { x: 0, y: 0, width: 1, height: 1 };
+      const trimmed = cropRgba(resized, bounds);
+      const scaledBoxX = Number((input.viewOffset.x * sourceScale).toFixed(2));
+      const scaledBoxY = Number((input.viewOffset.y * sourceScale).toFixed(2));
+
+      prepared.push({
+        name: input.name,
+        trimmed,
+        sourceW: Math.max(1, Math.round(input.image.width * sourceScale)),
+        sourceH: Math.max(1, Math.round(input.image.height * sourceScale)),
+        trimX: Number((bounds.x - scaledBoxX).toFixed(2)),
+        trimY: Number((bounds.y - scaledBoxY).toFixed(2)),
+        anchorX: Number((input.anchor.x * sourceScale).toFixed(2)),
+        anchorY: Number((input.anchor.y * sourceScale).toFixed(2)),
+      });
+      continue;
+    }
+
     const scaledW = Math.max(1, Math.round(input.image.width * sourceScale));
     const scaledH = Math.max(1, Math.round(input.image.height * sourceScale));
     const resized = await resamplePremultiplied(input.image, scaledW, scaledH);

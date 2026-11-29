@@ -248,7 +248,7 @@ async function renderExpressionDebugSheet(
   const sideCrop = { x: 35, y: 245, width: 220, height: 260 };
 
   const frontStates: Array<{ patches: string[] }> = [
-    { patches: ['front_eyeBase', 'front_iris'] },
+    { patches: ['front_eyeBase', 'front_iris', 'front_eyeLid'] },
     { patches: ['front_blink'] },
     { patches: ['front_happy'] },
     { patches: ['front_sleepy'] },
@@ -562,10 +562,22 @@ async function main(): Promise<void> {
   // Phase 1d: Generate SVG expression patches & pack final atlas.webp / atlas.json / rig.json
   const committedSide = await loadCommittedSideSources();
   if (committedSide && !exportTasksMode && !composeMode && !commitSourcesMode) {
+    // Compute unified D2 sourceScale so full character height maps to 560px (1.4x * 2DPR)
+    const frontBounds = extractOpaqueBounds(cleanedViews.front);
+    const sideBounds = extractOpaqueBounds(cleanedViews.side);
+    const backBounds = extractOpaqueBounds(cleanedViews.back);
+    const refCharHeight = Math.max(
+      frontBounds?.height ?? 895,
+      sideBounds?.height ?? 895,
+      backBounds?.height ?? 895,
+    );
+    const sourceScale = ATLAS_CHAR_HEIGHT / refCharHeight;
+
     const expressions = await generateExpressionPatches(
       cleanedViews.front,
       committedSide.sideBody,
       OVERRIDES_DIR,
+      sourceScale,
     );
 
     if (debugMode) {
@@ -579,17 +591,6 @@ async function main(): Promise<void> {
         `[debug] expression preview sheet written to ${resolve(DEBUG_DIR, '12-expressions-preview.png')}`,
       );
     }
-
-    // Compute unified D2 sourceScale so full character height maps to 560px (1.4x * 2DPR)
-    const frontBounds = extractOpaqueBounds(cleanedViews.front);
-    const sideBounds = extractOpaqueBounds(cleanedViews.side);
-    const backBounds = extractOpaqueBounds(cleanedViews.back);
-    const refCharHeight = Math.max(
-      frontBounds?.height ?? 895,
-      sideBounds?.height ?? 895,
-      backBounds?.height ?? 895,
-    );
-    const sourceScale = ATLAS_CHAR_HEIGHT / refCharHeight;
 
     const inputFrames: AtlasInputFrame[] = [
       { name: 'front', image: cleanedViews.front, anchor: RIG_ANCHORS.frontRoot },
@@ -607,6 +608,7 @@ async function main(): Promise<void> {
         image: patch.image,
         anchor: { x: patch.rect.width * 0.5, y: patch.rect.height * 0.5 },
         viewOffset: { x: patch.rect.x, y: patch.rect.y },
+        parentView: patch.view,
       });
     }
 

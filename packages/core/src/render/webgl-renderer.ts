@@ -553,10 +553,11 @@ export class WebGLPetRenderer implements PetRenderer {
     const frames = this.assets.atlas.frames;
 
     if (state.expression === 'normal') {
-      // Only draw eyeBase + shifted iris when pupil tracking offset is active;
-      // at rest (0,0) keep 100% original artwork eyes for crispest detail.
+      // Bug fix: activate gaze layers immediately when irisOffset leaves zero (>0.02px) instead
+      // of snapping in abruptly at 0.15px. Combined with pixel-grid-aligned eyeBase/iris/eyeLid
+      // patches that match the artwork 1:1 at (0,0), entering/exiting gaze tracking is seamless.
       const offsetMag = Math.hypot(state.irisOffset.x, state.irisOffset.y);
-      if (offsetMag > 0.15) {
+      if (offsetMag > 0.02) {
         const base = frames[`${view}_eyeBase`];
         const iris = frames[`${view}_iris`];
         const lid = frames[`${view}_eyeLid`];

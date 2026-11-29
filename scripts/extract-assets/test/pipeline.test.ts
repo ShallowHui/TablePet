@@ -8,7 +8,11 @@ import {
   labToRgb,
   rgbToLab,
 } from '../src/steps/completion.ts';
-import { generateExpressionPatches } from '../src/steps/expressions.ts';
+import {
+  buildFrontGazeLayers,
+  EXPRESSION_BOXES,
+  generateExpressionPatches,
+} from '../src/steps/expressions.ts';
 import { resamplePremultiplied } from '../src/steps/premultiply.ts';
 import { sliceLayer } from '../src/steps/slice.ts';
 import { unmatteWhite } from '../src/steps/unmatte.ts';
@@ -276,15 +280,30 @@ describe('extract-assets 1a pipeline', () => {
     }
     expect(() => assertNoFrameOverlap(frameMap)).not.toThrow();
 
-    // Generate all 13 expression patches on synthetic face canvases (fill face + dark lash band)
+    // Generate all 13 expression patches on synthetic face canvases (sclera + blue irises + lashes)
     const front = createRgba(806, 925);
+    const box = EXPRESSION_BOXES.front;
     for (let y = 300; y < 470; y++) {
       for (let x = 220; x < 520; x++) {
         const p = (y * front.width + x) * 4;
-        const isLashBand = y >= 332 && y <= 362;
-        front.data[p] = isLashBand ? 45 : 230;
-        front.data[p + 1] = isLashBand ? 28 : 230;
-        front.data[p + 2] = isLashBand ? 34 : 240;
+        const lx = x - box.x;
+        const ly = y - box.y;
+        const inLeftIris = Math.hypot((lx - 71) / 22, (ly - 66) / 27) <= 1;
+        const inRightIris = Math.hypot((lx - 201) / 24, (ly - 54) / 27) <= 1;
+        const isLashBand = y >= 325 && y <= 340;
+        if (inLeftIris || inRightIris) {
+          front.data[p] = 35;
+          front.data[p + 1] = 85;
+          front.data[p + 2] = 195;
+        } else if (isLashBand) {
+          front.data[p] = 45;
+          front.data[p + 1] = 28;
+          front.data[p + 2] = 34;
+        } else {
+          front.data[p] = 248;
+          front.data[p + 1] = 250;
+          front.data[p + 2] = 254;
+        }
         front.data[p + 3] = 255;
       }
     }
@@ -298,5 +317,65 @@ describe('extract-assets 1a pipeline', () => {
       }
       expect(opaquePixels).toBeGreaterThan(50);
     }
+
+    // Verify front gaze layers satisfy zero-offset identity (`eyeLid over (iris over eyeBase) ≈ orig`)
+    const gaze = buildFrontGazeLayers(front, box, 0.625);
+    let sumErr = 0;
+    for (let y = 0; y < box.height; y++) {
+      for (let x = 0; x < box.width; x++) {
+        const fp = ((box.y + y) * front.width + (box.x + x)) * 4;
+        let r = front.data[fp]!;
+        let g = front.data[fp + 1]!;
+        let b = front.data[fp + 2]!;
+        const origR = r;
+        const origG = g;
+        const origB = b;
+        const p = (y * box.width + x) * 4;
+        for (const layer of [gaze.eyeBase, gaze.iris, gaze.eyeLid]) {
+          const sa = layer.data[p + 3]! / 255;
+          if (sa <= 0) continue;
+          r = layer.data[p]! * sa + r * (1 - sa);
+          g = layer.data[p + 1]! * sa + g * (1 - sa);
+          b = layer.data[p + 2]! * sa + b * (1 - sa);
+        }
+        const err = Math.max(Math.abs(r - origR), Math.abs(g - origG), Math.abs(b - origB));
+        sumErr += err;
+      }
+    }
+    expect(sumErr / (box.width * box.height)).toBeLessThan(0.25);
+    // Inside the iris center, composite must match original pixel-for-pixel (no iris shrinking)
+    const centerP = (54 * box.width + 201) * 4;
+    expect(gaze.iris.data[centerP + 3]).toBe(255);
+    expect(gaze.iris.data[centerP]).toBe(35);
+    expect(gaze.iris.data[centerP + 2]).toBe(195);
+    // Upper-left sclera of right eye must remain completely clean in eyeLid (no smudge)
+    const smudgeSpotP = (35 * box.width + 178) * 4;
+    expect(gaze.eyeLid.data[smudgeSpotP + 3]).toBeLessThan(20);
+  });
+
+  it('resamplePremultiplied preserves feathered edge color without bleaching to white', async () => {
+    const img = createRgba(32, 8);
+    for (let y = 0; y < 8; y++) {
+      for (let x = 0; x < 32; x++) {
+        const a = x < 16 ? 255 : x < 20 ? Math.round((255 * (20 - x)) / 4) : 0;
+        const p = (y * 32 + x) * 4;
+        img.data[p] = 250;
+        img.data[p + 1] = 180;
+        img.data[p + 2] = 170;
+        img.data[p + 3] = a;
+      }
+    }
+    const resized = await resamplePremultiplied(img, 20, 5);
+    let checkedFeathered = 0;
+    for (let x = 0; x < 20; x++) {
+      const p = (2 * 20 + x) * 4;
+      const a = resized.data[p + 3]!;
+      if (a > 20 && a < 245) {
+        checkedFeathered++;
+        expect(resized.data[p + 1]!).toBeLessThan(190);
+        expect(resized.data[p + 2]!).toBeLessThan(180);
+      }
+    }
+    expect(checkedFeathered).toBeGreaterThan(0);
   });
 });

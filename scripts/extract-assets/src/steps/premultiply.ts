@@ -2,8 +2,15 @@ import sharp from 'sharp';
 import type { RgbaImage } from '../types.ts';
 
 /**
- * Converts straight RGBA into premultiplied RGBA, resamples with bicubic kernel,
- * then un-premultiplies back to straight RGBA so dark/colored borders never bleed white or black halos.
+ * Resamples straight RGBA in premultiplied alpha space via sharp/libvips's native float32
+ * premultiply -> Mitchell-Netravali resize -> unpremultiply pipeline.
+ *
+ * Bug fix: previously this function manually premultiplied RGB to 8-bit BEFORE calling
+ * `sharp(...).resize()` (without `raw.premultiplied: true`), causing libvips to premultiply
+ * alpha a second time and overshoot when un-premultiplied again — bleaching feathered alpha
+ * borders (like `front_eyeLid`'s outer feather) into a visible white halo. Zeroing RGB where
+ * `alpha === 0` and delegating premultiplication natively to libvips eliminates the white halo
+ * while keeping full precision and zero transparent-color bleed.
  */
 export async function resamplePremultiplied(
   img: RgbaImage,
@@ -11,19 +18,20 @@ export async function resamplePremultiplied(
   targetHeight: number,
 ): Promise<RgbaImage> {
   const total = img.width * img.height;
-  const premul = new Uint8ClampedArray(total * 4);
+  const clean = new Uint8ClampedArray(total * 4);
 
   for (let i = 0; i < total; i++) {
     const p = i * 4;
-    const a = (img.data[p + 3] ?? 0) / 255;
-    premul[p] = Math.round((img.data[p] ?? 0) * a);
-    premul[p + 1] = Math.round((img.data[p + 1] ?? 0) * a);
-    premul[p + 2] = Math.round((img.data[p + 2] ?? 0) * a);
-    premul[p + 3] = img.data[p + 3] ?? 0;
+    const a = img.data[p + 3] ?? 0;
+    if (a === 0) continue;
+    clean[p] = img.data[p] ?? 0;
+    clean[p + 1] = img.data[p + 1] ?? 0;
+    clean[p + 2] = img.data[p + 2] ?? 0;
+    clean[p + 3] = a;
   }
 
   const { data, info } = await sharp(
-    Buffer.from(premul.buffer, premul.byteOffset, premul.byteLength),
+    Buffer.from(clean.buffer, clean.byteOffset, clean.byteLength),
     {
       raw: {
         width: img.width,
@@ -46,18 +54,10 @@ export async function resamplePremultiplied(
   for (let i = 0; i < outTotal; i++) {
     const p = i * 4;
     const aByte = data[p + 3] ?? 0;
-    if (aByte === 0) {
-      out[p] = 0;
-      out[p + 1] = 0;
-      out[p + 2] = 0;
-      out[p + 3] = 0;
-      continue;
-    }
-    const invA = 255 / aByte;
-    // Clamp premultiplied channels to aByte before un-premultiplying to suppress any ringing overshoot
-    out[p] = Math.min(255, Math.round(Math.min(data[p] ?? 0, aByte) * invA));
-    out[p + 1] = Math.min(255, Math.round(Math.min(data[p + 1] ?? 0, aByte) * invA));
-    out[p + 2] = Math.min(255, Math.round(Math.min(data[p + 2] ?? 0, aByte) * invA));
+    if (aByte === 0) continue;
+    out[p] = data[p] ?? 0;
+    out[p + 1] = data[p + 1] ?? 0;
+    out[p + 2] = data[p + 2] ?? 0;
     out[p + 3] = aByte;
   }
 

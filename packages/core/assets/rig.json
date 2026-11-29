@@ -4,7 +4,13 @@
   "atlasCharHeight": 560,
   "sourceScale": 0.625,
   "sideDefaultFacing": "left",
-  "sideLayerOrder": ["sideBackLeg", "sideBody", "sideFrontLeg", "sideArm", "sideCover"],
+  "sideLayerOrder": [
+    "sideBackLeg",
+    "sideBody",
+    "sideFrontLeg",
+    "sideArm",
+    "sideCover"
+  ],
   "views": {
     "front": {
       "canvasW": 504,

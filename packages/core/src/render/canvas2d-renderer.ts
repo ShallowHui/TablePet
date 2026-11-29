@@ -77,7 +77,9 @@ export class Canvas2DPetRenderer implements PetRenderer {
     const frames = this.assets.atlas.frames;
 
     if (state.expression === 'normal') {
-      if (Math.hypot(state.irisOffset.x, state.irisOffset.y) > 0.15) {
+      // Bug fix: match WebGL renderer seamless gaze activation threshold (>0.02px) so gaze
+      // tracking never pops in abruptly at 0.15px.
+      if (Math.hypot(state.irisOffset.x, state.irisOffset.y) > 0.02) {
         const base = frames[`${view}_eyeBase`];
         const iris = frames[`${view}_iris`];
         const lid = frames[`${view}_eyeLid`];
