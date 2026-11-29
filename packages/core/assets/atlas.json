@@ -62,7 +62,7 @@
     "sideFrontLeg": {
       "name": "sideFrontLeg",
       "x": 1452,
-      "y": 364,
+      "y": 365,
       "w": 69,
       "h": 109,
       "sourceW": 384,
@@ -101,7 +101,7 @@
     "front_eyeBase": {
       "name": "front_eyeBase",
       "x": 1329,
-      "y": 309,
+      "y": 310,
       "w": 137,
       "h": 51,
       "sourceW": 166,
@@ -114,9 +114,9 @@
     "front_iris": {
       "name": "front_iris",
       "x": 1329,
-      "y": 364,
+      "y": 365,
       "w": 119,
-      "h": 50,
+      "h": 51,
       "sourceW": 166,
       "sourceH": 83,
       "trimX": 27,
@@ -129,7 +129,7 @@
       "x": 1329,
       "y": 244,
       "w": 149,
-      "h": 61,
+      "h": 62,
       "sourceW": 166,
       "sourceH": 83,
       "trimX": 10,
@@ -192,7 +192,7 @@
     "side_eyeBase": {
       "name": "side_eyeBase",
       "x": 1329,
-      "y": 494,
+      "y": 496,
       "w": 54,
       "h": 62,
       "sourceW": 58,
@@ -205,7 +205,7 @@
     "side_iris": {
       "name": "side_iris",
       "x": 1509,
-      "y": 477,
+      "y": 478,
       "w": 16,
       "h": 36,
       "sourceW": 58,
@@ -218,7 +218,7 @@
     "side_blink": {
       "name": "side_blink",
       "x": 1329,
-      "y": 418,
+      "y": 420,
       "w": 56,
       "h": 72,
       "sourceW": 58,
@@ -231,7 +231,7 @@
     "side_happy": {
       "name": "side_happy",
       "x": 1389,
-      "y": 418,
+      "y": 420,
       "w": 56,
       "h": 72,
       "sourceW": 58,
@@ -244,7 +244,7 @@
     "side_sleepy": {
       "name": "side_sleepy",
       "x": 1449,
-      "y": 477,
+      "y": 478,
       "w": 56,
       "h": 72,
       "sourceW": 58,

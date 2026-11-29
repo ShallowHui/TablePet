@@ -18,7 +18,9 @@ export const SOURCE_DIMENSIONS = {
 export const VIEW_REGIONS: Record<ViewName, ViewRegionConfig> = {
   front: {
     crop: { x: 0, y: 0, width: 806, height: 925 },
-    // Enclosed pure-white background cavities visible inside ahoge loop, hair curls, and between legs
+    // Enclosed pure-white background cavities visible inside ahoge loop, hair curls, skirt/tail gaps, and between legs.
+    // Bug fix: added missed enclosed white cavities at bottom-left hair curls (135,776 / 196,801)
+    // and bottom-right hair/tail gaps (651,694 / 618,747) visible against dark backgrounds.
     extraBgSeeds: [
       { x: 325, y: 60 },
       { x: 112, y: 486 },
@@ -26,6 +28,10 @@ export const VIEW_REGIONS: Record<ViewName, ViewRegionConfig> = {
       { x: 672, y: 486 },
       { x: 615, y: 562 },
       { x: 717, y: 596 },
+      { x: 135, y: 776 },
+      { x: 196, y: 801 },
+      { x: 651, y: 694 },
+      { x: 618, y: 747 },
       { x: 388, y: 862 },
     ],
     protectPolygons: [],
@@ -39,6 +45,10 @@ export const VIEW_REGIONS: Record<ViewName, ViewRegionConfig> = {
       { x: 491, y: 435 },
       { x: 502, y: 495 },
       { x: 558, y: 531 },
+      { x: 542, y: 615 },
+      { x: 528, y: 634 },
+      { x: 462, y: 687 },
+      { x: 405, y: 719 },
       { x: 450, y: 717 },
     ],
     protectPolygons: [],
@@ -47,13 +57,18 @@ export const VIEW_REGIONS: Record<ViewName, ViewRegionConfig> = {
   },
   back: {
     crop: { x: 1425, y: 0, width: 726, height: 925 },
-    // Enclosed white cavities inside ahoge loop, side hair curls, tail/hair gap, and between legs
+    // Enclosed white cavities inside ahoge loop, ear/hair gap, side hair curls, tail/hair gap, and between legs.
+    // Bug fix: added missed enclosed white cavities at right hair/tail (635,584), under right ear (577,399),
+    // and bottom-left hair/skirt (106,760) visible against dark backgrounds.
     extraBgSeeds: [
       { x: 380, y: 62 },
+      { x: 577, y: 399 },
       { x: 88, y: 485 },
       { x: 34, y: 601 },
       { x: 585, y: 485 },
+      { x: 635, y: 584 },
       { x: 543, y: 719 },
+      { x: 106, y: 760 },
       { x: 356, y: 862 },
     ],
     protectPolygons: [],

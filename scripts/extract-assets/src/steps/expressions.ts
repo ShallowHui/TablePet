@@ -466,7 +466,8 @@ const FRONT_IRIS_ELLIPSES: readonly [EyeEllipse, EyeEllipse] = [
 /**
  * Calibrated eye-opening aperture polygons in EXPRESSION_BOXES.front coordinates.
  * Trace strictly inside the lashes and skin so `front_eyeLid` never captures iris-rim ink
- * (fixing the dark smudge above-left of the right iris) and cleanly clips the moving iris 360°.
+ * (fixing both the upper-left right-eye smudge and the lower-edge left-eye arc residue) and
+ * cleanly clips the moving iris 360°.
  */
 const FRONT_EYE_OPENINGS: readonly [Polygon, Polygon] = [
   [
@@ -478,14 +479,14 @@ const FRONT_EYE_OPENINGS: readonly [Polygon, Polygon] = [
     { x: 74, y: 39.5 },
     { x: 83.5, y: 44 },
     { x: 91, y: 51.5 },
-    { x: 96, y: 61 },
-    { x: 96.5, y: 73 },
-    { x: 94, y: 83.5 },
-    { x: 86, y: 91.5 },
-    { x: 74, y: 96 },
-    { x: 61, y: 95.5 },
-    { x: 48, y: 91 },
-    { x: 37.5, y: 83 },
+    { x: 96.5, y: 61 },
+    { x: 97, y: 73 },
+    { x: 95, y: 84 },
+    { x: 87.5, y: 92.5 },
+    { x: 74, y: 97.5 },
+    { x: 61, y: 97 },
+    { x: 47.5, y: 92 },
+    { x: 37, y: 83.5 },
     { x: 31.5, y: 73 },
   ],
   [
@@ -501,11 +502,11 @@ const FRONT_EYE_OPENINGS: readonly [Polygon, Polygon] = [
     { x: 239, y: 50 },
     { x: 240.5, y: 61 },
     { x: 237.5, y: 71 },
-    { x: 229, y: 78.5 },
-    { x: 216, y: 83 },
-    { x: 201, y: 84 },
-    { x: 186, y: 82.5 },
-    { x: 176.5, y: 76.5 },
+    { x: 229, y: 79.5 },
+    { x: 216, y: 84.5 },
+    { x: 201, y: 85.5 },
+    { x: 186, y: 84 },
+    { x: 176.5, y: 77.5 },
     { x: 172.5, y: 68 },
   ],
 ];
@@ -778,9 +779,31 @@ export function buildFrontGazeLayers(
         d <= solidBand ? 1 : 1 - smoothstep01(solidBand, solidBand + featherBand + 1, d);
       const lidA = (1 - openingSoft[i]!) * outer * (A[i]! / 255);
       if (lidA > 0.004) {
-        eyeLid.data[p] = R[i]!;
-        eyeLid.data[p + 1] = G[i]!;
-        eyeLid.data[p + 2] = B[i]!;
+        let lr = R[i]!;
+        let lg = G[i]!;
+        let lb = B[i]!;
+        // Bug fix: along the lower eyelid (below the eye midline), there are no dark lashes—only
+        // warm cheek skin. Replace any residual cool/blue-gray iris-rim pixel right on the lower
+        // rim with the warm skin pixel 2-5px below so upward gaze never leaves a faint blue arc.
+        const x = i % bw;
+        const y = (i - x) / bw;
+        const inLowerRim =
+          (x < bw * 0.5 && y > FRONT_IRIS_ELLIPSES[0].cy + 16) ||
+          (x >= bw * 0.5 && y > FRONT_IRIS_ELLIPSES[1].cy + 16);
+        if (inLowerRim && d <= 2 && lb > lr - 10) {
+          for (let sy = y + 2; sy <= Math.min(bh - 1, y + 5); sy++) {
+            const si = sy * bw + x;
+            if (R[si]! - B[si]! >= 14 && R[si]! > 215) {
+              lr = R[si]!;
+              lg = G[si]!;
+              lb = B[si]!;
+              break;
+            }
+          }
+        }
+        eyeLid.data[p] = Math.round(lr);
+        eyeLid.data[p + 1] = Math.round(lg);
+        eyeLid.data[p + 2] = Math.round(lb);
         eyeLid.data[p + 3] = Math.round(255 * lidA);
       }
     }

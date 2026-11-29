@@ -57,7 +57,9 @@ export function removeBackground(
   const bgTolerance = options.bgTolerance ?? 28;
   const maxBgChroma = options.maxBgChroma ?? 24;
   const shadowMinY = options.shadowMinY ?? height;
-  const shadowTolerance = options.shadowTolerance ?? 95;
+  // Bug fix: raise shadowTolerance from 95 to 108 so slightly darker cool-lavender ground-shadow
+  // pixels between the shoes (e.g. rgb(194,195,209), dist≈97.1) don't survive as stray bars.
+  const shadowTolerance = options.shadowTolerance ?? 108;
   const shadowMinLum = options.shadowMinLuminance ?? 182;
   const shadowMaxChroma = options.shadowMaxChroma ?? 38;
 
@@ -174,6 +176,48 @@ export function removeBackground(
       if (x + 1 < width) tryShadowNeighbor(x + 1, y);
       if (y > shadowMinY) tryShadowNeighbor(x, y - 1);
       if (y + 1 < height) tryShadowNeighbor(x, y + 1);
+    }
+
+    // Bug fix: remove tiny detached ground-shadow dust islands (< 40 px) completely surrounded by
+    // background inside the bottom shadow band (e.g. stray pixels left between shoes on dark bg).
+    const islandVis = new Uint8Array(total);
+    const comp = new Int32Array(total);
+    for (let y = Math.max(0, shadowMinY); y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const start = y * width + x;
+        if (bgMask[start] || islandVis[start]) continue;
+        let cHead = 0;
+        let cTail = 0;
+        let touchesAboveBand = false;
+        islandVis[start] = 1;
+        comp[cTail++] = start;
+        while (cHead < cTail) {
+          const cur = comp[cHead++]!;
+          const cx = cur % width;
+          const cy = (cur - cx) / width;
+          for (const [nx, ny] of [
+            [cx - 1, cy],
+            [cx + 1, cy],
+            [cx, cy - 1],
+            [cx, cy + 1],
+          ] as const) {
+            if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+            const ni = ny * width + nx;
+            if (bgMask[ni] || islandVis[ni]) continue;
+            if (ny < shadowMinY) {
+              touchesAboveBand = true;
+              continue;
+            }
+            islandVis[ni] = 1;
+            comp[cTail++] = ni;
+          }
+        }
+        if (!touchesAboveBand && cTail < 40) {
+          for (let k = 0; k < cTail; k++) {
+            bgMask[comp[k]!] = 1;
+          }
+        }
+      }
     }
   }
 
