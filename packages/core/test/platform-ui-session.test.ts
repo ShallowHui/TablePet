@@ -4,6 +4,7 @@ import { InteractionController } from '../src/interaction/controller.ts';
 import { BrowserStorageAdapter, validateAndMigrateStoreData } from '../src/platform/storage.ts';
 import { DEFAULT_STORE_DATA } from '../src/platform/types.ts';
 import { formatCompanionDuration } from '../src/ui/format.ts';
+import { computeLiquidGlassMaps } from '../src/ui/liquid-glass.ts';
 import { PetContextMenu } from '../src/ui/menu.ts';
 
 describe('storage, session timer, formatting, menu, and interactions', () => {
@@ -159,5 +160,30 @@ describe('storage, session timer, formatting, menu, and interactions', () => {
     ctrl.handleCursorMove(310, 200);
     expect(ctrl.pettingActive).toBe(true);
     expect(events).toContain('pet-heart');
+  });
+
+  it('computes inward Snell-law liquid glass maps with clear center and zero out-of-bounds bezel leaks', () => {
+    const maps = computeLiquidGlassMaps(200, 60, 30, {
+      bezelWidth: 16,
+      refractionScale: 24,
+      specularOpacity: 0.5,
+      ior: 1.5,
+    });
+
+    // Center pixel must remain completely neutral (zero distortion, zero specular haze)
+    const centerIdx = (30 * maps.width + 100) * 4;
+    expect(maps.displacementRgba[centerIdx]).toBe(128);
+    expect(maps.displacementRgba[centerIdx + 1]).toBe(128);
+    expect(maps.specularRgba[centerIdx + 3]).toBe(0);
+
+    // Top bezel pixel (x=100, y=3) must deflect strictly INWARD downward (G > 140) and have smooth Fresnel glow
+    const topIdx = (3 * maps.width + 100) * 4;
+    expect(maps.displacementRgba[topIdx]).toBe(128);
+    expect(maps.displacementRgba[topIdx + 1]).toBeGreaterThan(140);
+    expect(maps.specularRgba[topIdx + 3]).toBeGreaterThan(20);
+
+    // Bottom bezel pixel (x=100, y=56) must deflect strictly INWARD upward (G < 115)
+    const bottomIdx = (56 * maps.width + 100) * 4;
+    expect(maps.displacementRgba[bottomIdx + 1]).toBeLessThan(115);
   });
 });

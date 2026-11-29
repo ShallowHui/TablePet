@@ -1,7 +1,7 @@
 import { ProceduralAnimator } from '../anim/animator.ts';
 import { loadCharacterAssets } from '../assets/loader.ts';
 import type { LoadedAssets, ViewName } from '../assets/types.ts';
-import { BehaviorFSM, type PetState } from '../behavior/fsm.ts';
+import { BehaviorFSM, type PetState, type SelectablePetState } from '../behavior/fsm.ts';
 import { BlankClickClassifier } from '../behavior/summon.ts';
 import { InteractionController } from '../interaction/controller.ts';
 import { computePetHitRect, hitTestPet } from '../interaction/hit-test.ts';
@@ -49,6 +49,7 @@ export interface TablePetHandle {
   setScale(scale: number): void;
   setRoamEnabled(enabled: boolean): void;
   setSummonMode(mode: SummonMode): void;
+  setState(state: SelectablePetState): void;
   setDebug(enabled: boolean): void;
   resetPosition(): void;
   resetSettings(): void;
@@ -518,6 +519,11 @@ export class PetEngine implements TablePetHandle {
     this.storeData = { ...this.storeData, summonMode: mode };
     this.menu.syncState(this.storeData);
     this.scheduleSave();
+  }
+
+  setState(state: SelectablePetState): void {
+    this.fsm.setState(state);
+    this.reportHitRegions(true);
   }
 
   setDebug(enabled: boolean): void {

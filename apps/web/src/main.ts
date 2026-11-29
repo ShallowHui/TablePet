@@ -1,26 +1,46 @@
 import {
+  attachLiquidGlass,
   BrowserPlatformAdapter,
   mountTablePet,
+  type LiquidGlassHandle,
   type PetDebugSnapshot,
   type PetState,
+  type SelectablePetState,
   type TablePetHandle,
 } from '@tablepet/core';
 
-type BgMode = 'light' | 'dark' | 'scene' | 'grid';
-type SnippetMode = 'script' | 'element';
+type BgMode = 'mist' | 'ocean' | 'aurora' | 'sakura' | 'sunset';
 
 const BG_STORAGE_KEY = 'tablepet:web:bg';
 
+const VALID_BG_MODES = new Set<BgMode>(['mist', 'ocean', 'aurora', 'sakura', 'sunset']);
+
+const LEGACY_BG_MAP: Record<string, BgMode> = {
+  light: 'mist',
+  grid: 'mist',
+  dark: 'aurora',
+  scene: 'ocean',
+};
+
 const STATE_LABELS: Record<PetState, string> = {
-  Idle: '悠闲待机中',
+  Idle: '悠闲待机',
   Walk: '慢悠悠散步',
-  Run: '欢快小跑中',
-  LookAround: '好奇张望中',
-  HappyBounce: '开心雀跃！',
+  Run: '欢快小跑',
+  LookAround: '好奇张望',
+  HappyBounce: '开心雀跃',
   Sleep: '打瞌睡 Zzz',
   Dragged: '被拎起来啦',
   Landing: '轻盈落地',
 };
+
+const SELECTABLE_STATES = new Set<SelectablePetState>([
+  'Idle',
+  'Walk',
+  'Run',
+  'LookAround',
+  'HappyBounce',
+  'Sleep',
+]);
 
 interface ReadonlyDevDebugBridge {
   getSnapshot(): PetDebugSnapshot;
@@ -32,133 +52,180 @@ declare global {
   }
 }
 
-function buildEmbedSnippet(mode: SnippetMode): string {
-  const widgetUrl = new URL('./widget/tablepet.iife.js', window.location.href).href;
-  if (mode === 'script') {
-    return `<script src="${widgetUrl}" data-auto-mount></script>`;
-  }
-  return [
-    `<script src="${widgetUrl}"></script>`,
-    `<table-pet scale="1.0" roam="true" summon="global_click"></table-pet>`,
-  ].join('\n');
+function resolveSavedBg(raw: string | null): BgMode {
+  if (!raw) return 'mist';
+  if (VALID_BG_MODES.has(raw as BgMode)) return raw as BgMode;
+  return LEGACY_BG_MAP[raw] ?? 'mist';
 }
 
-async function copyText(text: string): Promise<boolean> {
-  if (navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch {
-      // Fallback below
-    }
-  }
-  const textarea = document.createElement('textarea');
-  textarea.value = text;
-  textarea.style.position = 'fixed';
-  textarea.style.opacity = '0';
-  document.body.appendChild(textarea);
-  textarea.select();
-  const ok = document.execCommand('copy');
-  textarea.remove();
-  return ok;
-}
-
-function setupBackgroundSwitcher(): { applyBg: (bg: BgMode) => void } {
-  const saved = window.localStorage.getItem(BG_STORAGE_KEY) as BgMode | null;
-  const initial: BgMode =
-    saved === 'light' || saved === 'dark' || saved === 'scene' || saved === 'grid'
-      ? saved
-      : 'light';
-
+function setupBackgroundSwitcher(): void {
+  const initial = resolveSavedBg(window.localStorage.getItem(BG_STORAGE_KEY));
   const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-bg-btn]'));
 
   const applyBg = (bg: BgMode): void => {
     document.body.dataset.bg = bg;
     window.localStorage.setItem(BG_STORAGE_KEY, bg);
     for (const btn of buttons) {
-      btn.classList.toggle('is-active', btn.dataset.bgBtn === bg);
+      const active = btn.dataset.bgBtn === bg;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
     }
   };
 
   for (const btn of buttons) {
     btn.addEventListener('click', () => {
       const target = btn.dataset.bgBtn as BgMode | undefined;
-      if (target) applyBg(target);
+      if (target && VALID_BG_MODES.has(target)) {
+        applyBg(target);
+      }
     });
   }
 
   applyBg(initial);
-  return { applyBg };
 }
 
-function setupEmbedPanel(): void {
-  const toggleBtn = document.getElementById('btn-embed') as HTMLButtonElement | null;
-  const panel = document.getElementById('embed-panel') as HTMLElement | null;
-  const closeBtn = document.getElementById('embed-close') as HTMLButtonElement | null;
-  const codeEl = document.getElementById('embed-code-text');
-  const copyBtn = document.getElementById('embed-copy-btn') as HTMLButtonElement | null;
-  const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-snippet-mode]'));
+function setupLiquidGlassSurfaces(): {
+  refreshStateMenu: () => void;
+  destroyAll: () => void;
+} {
+  const handles: LiquidGlassHandle[] = [];
 
-  if (!toggleBtn || !panel || !codeEl || !copyBtn) return;
+  const hintEl = document.querySelector<HTMLElement>('.corner-hint');
+  if (hintEl) {
+    handles.push(
+      attachLiquidGlass(hintEl, document.body, {
+        bezelWidth: 16,
+        refractionScale: 18,
+        blur: 7,
+        chromaticAberration: 0.05,
+        saturation: 1.7,
+        specularOpacity: 0.45,
+      }),
+    );
+  }
 
-  let currentMode: SnippetMode = 'script';
-  let copyTimer: ReturnType<typeof setTimeout> | null = null;
+  const triggerEl = document.getElementById('status-trigger');
+  if (triggerEl) {
+    handles.push(
+      attachLiquidGlass(triggerEl, document.body, {
+        bezelWidth: 16,
+        refractionScale: 18,
+        blur: 7,
+        chromaticAberration: 0.05,
+        saturation: 1.7,
+        specularOpacity: 0.45,
+      }),
+    );
+  }
 
-  const renderSnippet = (): void => {
-    codeEl.textContent = buildEmbedSnippet(currentMode);
-    for (const tab of tabs) {
-      const active = tab.dataset.snippetMode === currentMode;
-      tab.classList.toggle('is-active', active);
-      tab.setAttribute('aria-selected', String(active));
-    }
+  const dockEl = document.querySelector<HTMLElement>('.floating-dock');
+  if (dockEl) {
+    handles.push(
+      attachLiquidGlass(dockEl, document.body, {
+        bezelWidth: 18,
+        refractionScale: 22,
+        blur: 7.5,
+        chromaticAberration: 0.05,
+        saturation: 1.75,
+        specularOpacity: 0.48,
+      }),
+    );
+  }
+
+  const stateMenuEl = document.getElementById('state-menu');
+  const stateMenuHandle = stateMenuEl
+    ? attachLiquidGlass(stateMenuEl, document.body, {
+        bezelWidth: 22,
+        refractionScale: 24,
+        blur: 8,
+        chromaticAberration: 0.05,
+        saturation: 1.75,
+        specularOpacity: 0.48,
+      })
+    : null;
+  if (stateMenuHandle) handles.push(stateMenuHandle);
+
+  return {
+    refreshStateMenu: () => stateMenuHandle?.update(),
+    destroyAll: () => {
+      for (const h of handles) h.destroy();
+    },
   };
+}
+
+function setupStatePicker(
+  onSelect: (state: SelectablePetState) => void,
+  onMenuOpen: () => void,
+): { sync: (state: PetState) => void } {
+  const trigger = document.getElementById('status-trigger') as HTMLButtonElement | null;
+  const menu = document.getElementById('state-menu') as HTMLElement | null;
+  const dotEl = document.getElementById('status-dot');
+  const labelEl = document.getElementById('status-label');
+  const options = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-pet-state]'));
 
   const setOpen = (open: boolean): void => {
-    panel.hidden = !open;
-    toggleBtn.classList.toggle('is-active', open);
-    toggleBtn.setAttribute('aria-expanded', String(open));
-    if (open) renderSnippet();
+    if (!trigger || !menu) return;
+    menu.hidden = !open;
+    trigger.setAttribute('aria-expanded', String(open));
+    if (open) onMenuOpen();
   };
 
-  toggleBtn.addEventListener('click', () => setOpen(panel.hidden));
-  closeBtn?.addEventListener('click', () => setOpen(false));
+  trigger?.addEventListener('click', () => {
+    if (!menu) return;
+    setOpen(menu.hidden);
+  });
 
-  for (const tab of tabs) {
-    tab.addEventListener('click', () => {
-      const mode = tab.dataset.snippetMode as SnippetMode | undefined;
-      if (!mode) return;
-      currentMode = mode;
-      renderSnippet();
+  for (const opt of options) {
+    opt.addEventListener('click', () => {
+      const target = opt.dataset.petState as SelectablePetState | undefined;
+      if (!target || !SELECTABLE_STATES.has(target)) return;
+      onSelect(target);
+      setOpen(false);
     });
   }
 
-  copyBtn.addEventListener('click', async () => {
-    const ok = await copyText(buildEmbedSnippet(currentMode));
-    if (copyTimer) clearTimeout(copyTimer);
-    copyBtn.textContent = ok ? '已复制 ✓' : '请手动复制';
-    copyTimer = setTimeout(() => {
-      copyBtn.textContent = '复制代码';
-    }, 1800);
-  });
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (!menu || menu.hidden) return;
+      const target = e.target;
+      if (target instanceof Node && (menu.contains(target) || trigger?.contains(target))) {
+        return;
+      }
+      setOpen(false);
+    },
+    { capture: true },
+  );
 
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !panel.hidden) {
+    if (e.key === 'Escape' && menu && !menu.hidden) {
       setOpen(false);
     }
   });
+
+  const sync = (state: PetState): void => {
+    if (labelEl) {
+      labelEl.textContent = STATE_LABELS[state] ?? state;
+    }
+    if (dotEl) {
+      dotEl.dataset.state = state;
+    }
+    for (const opt of options) {
+      const active = opt.dataset.petState === state;
+      opt.classList.toggle('is-active', active);
+      opt.setAttribute('aria-selected', String(active));
+    }
+  };
+
+  return { sync };
 }
 
 async function bootstrap(): Promise<void> {
-  const { applyBg } = setupBackgroundSwitcher();
-  setupEmbedPanel();
+  setupBackgroundSwitcher();
+  const glass = setupLiquidGlassSurfaces();
 
   const stage = document.getElementById('pet-stage');
-  const statusEl = document.getElementById('status-state');
-  const resetBtn = document.getElementById('btn-reset');
-  const resetAllBtn = document.getElementById('btn-reset-all') as HTMLButtonElement | null;
-  const menuBtn = document.getElementById('btn-menu');
-  const debugBtn = document.getElementById('btn-debug') as HTMLButtonElement | null;
-
+  const labelEl = document.getElementById('status-label');
   if (!stage) return;
 
   const adapter = new BrowserPlatformAdapter({
@@ -175,60 +242,40 @@ async function bootstrap(): Promise<void> {
     });
   } catch (error) {
     console.error('[TablePet Web] Failed to mount pet:', error);
-    if (statusEl) {
-      statusEl.textContent = '图集加载失败，请刷新重试';
+    if (labelEl) {
+      labelEl.textContent = '图集加载失败';
     }
     return;
   }
 
-  let debugOn = false;
-  let resetAllFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
+  const initialSnap = handle.getSnapshot();
+  console.info(`[TablePet] 渲染后端: ${initialSnap.backend.toUpperCase()}`);
 
-  resetBtn?.addEventListener('click', () => handle.resetPosition());
-  resetAllBtn?.addEventListener('click', () => {
-    handle.resetSettings();
-    window.localStorage.removeItem(BG_STORAGE_KEY);
-    applyBg('light');
-    if (debugOn && debugBtn) {
-      debugOn = false;
-      debugBtn.classList.remove('is-active');
-    }
-    if (resetAllFeedbackTimer) clearTimeout(resetAllFeedbackTimer);
-    resetAllBtn.textContent = '已还原 ✓';
-    resetAllFeedbackTimer = setTimeout(() => {
-      resetAllBtn.textContent = '还原所有设置';
-    }, 1600);
-  });
-  menuBtn?.addEventListener('click', () => handle.openMenu());
+  const statePicker = setupStatePicker(
+    (nextState) => {
+      handle.setState(nextState);
+      statePicker.sync(handle.getSnapshot().state);
+    },
+    () => glass.refreshStateMenu(),
+  );
 
   // Dev-only readonly debug interface (tree-shaken in production builds)
   if (import.meta.env.DEV) {
     window.__tablepet = Object.freeze({
       getSnapshot: () => handle.getSnapshot(),
     });
-
-    if (debugBtn) {
-      debugBtn.hidden = false;
-      debugBtn.addEventListener('click', () => {
-        debugOn = !debugOn;
-        handle.setDebug(debugOn);
-        debugBtn.classList.toggle('is-active', debugOn);
-      });
-    }
   }
 
   const updateStatus = (): void => {
-    if (!statusEl) return;
-    const snap = handle.getSnapshot();
-    const label = STATE_LABELS[snap.state] ?? snap.state;
-    statusEl.textContent = `${label} · ${snap.backend.toUpperCase()}`;
+    statePicker.sync(handle.getSnapshot().state);
   };
 
   updateStatus();
-  const statusTimer = window.setInterval(updateStatus, 450);
+  const statusTimer = window.setInterval(updateStatus, 300);
 
   window.addEventListener('beforeunload', () => {
     window.clearInterval(statusTimer);
+    glass.destroyAll();
     handle.destroy();
   });
 }

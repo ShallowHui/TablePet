@@ -6,136 +6,412 @@
     <title>DeepSeek「大肥鱼」— TablePet 在线互动桌宠</title>
     <link rel="stylesheet" href="./src/styles.css" />
   </head>
-  <body data-bg="light">
-    <!-- 全视口艺术背景层（仅在海景模式可见，pointer-events: none 不阻挡空白处召唤） -->
-    <div class="scene-backdrop" aria-hidden="true">
-      <svg
-        class="scene-svg"
-        viewBox="0 0 1440 900"
-        preserveAspectRatio="xMidYMid slice"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <defs>
-          <linearGradient id="ocean-sky" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#0b1d3a" />
-            <stop offset="48%" stop-color="#173b73" />
-            <stop offset="100%" stop-color="#2c6eb5" />
-          </linearGradient>
-          <radialGradient id="moon-glow" cx="78%" cy="22%" r="36%">
-            <stop offset="0%" stop-color="#dbeafe" stop-opacity="0.52" />
-            <stop offset="55%" stop-color="#60a5fa" stop-opacity="0.16" />
-            <stop offset="100%" stop-color="#1e3a8a" stop-opacity="0" />
-          </radialGradient>
-          <linearGradient id="wave-1" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stop-color="#1d4ed8" stop-opacity="0.32" />
-            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.22" />
-          </linearGradient>
-          <linearGradient id="wave-2" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stop-color="#0f254a" stop-opacity="0.6" />
-            <stop offset="100%" stop-color="#1e40af" stop-opacity="0.45" />
-          </linearGradient>
-        </defs>
-        <rect width="1440" height="900" fill="url(#ocean-sky)" />
-        <rect width="1440" height="900" fill="url(#moon-glow)" />
-        <g fill="#fef08a" opacity="0.72">
-          <circle cx="190" cy="145" r="2.2" />
-          <circle cx="340" cy="95" r="1.5" />
-          <circle cx="520" cy="180" r="1.8" />
-          <circle cx="740" cy="110" r="2.4" />
-          <circle cx="980" cy="160" r="1.6" />
-          <circle cx="1230" cy="130" r="2.1" />
-          <circle cx="1310" cy="240" r="1.5" />
-          <circle cx="265" cy="295" r="1.4" />
-        </g>
-        <path
-          d="M0 640 C260 570 480 710 760 645 C1030 580 1240 675 1440 620 L1440 900 L0 900 Z"
-          fill="url(#wave-1)"
-        />
-        <path
-          d="M0 735 C310 685 570 790 890 730 C1140 685 1300 755 1440 725 L1440 900 L0 900 Z"
-          fill="url(#wave-2)"
-        />
-      </svg>
+  <body data-bg="mist">
+    <!-- 氛围背景层（pointer-events: none，不阻挡空白处点击召唤） -->
+    <div class="backdrop-stage" aria-hidden="true">
+      <!-- 1. 晨光：清透日光、棱镜彩晕与水波光斑 -->
+      <div class="scene-layer scene-mist">
+        <svg
+          viewBox="0 0 1440 900"
+          preserveAspectRatio="xMidYMid slice"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            <linearGradient id="mist-sky" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#d8e9ff" />
+              <stop offset="44%" stop-color="#eef5ff" />
+              <stop offset="76%" stop-color="#e7eeff" />
+              <stop offset="100%" stop-color="#ddd6fe" />
+            </linearGradient>
+            <radialGradient id="mist-sun" cx="15%" cy="8%" r="42%">
+              <stop offset="0%" stop-color="#93c5fd" stop-opacity="0.65" />
+              <stop offset="42%" stop-color="#bfdbfe" stop-opacity="0.34" />
+              <stop offset="100%" stop-color="#dbeafe" stop-opacity="0" />
+            </radialGradient>
+            <radialGradient id="mist-orb-1" cx="86%" cy="14%" r="36%">
+              <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.56" />
+              <stop offset="48%" stop-color="#a5b4fc" stop-opacity="0.28" />
+              <stop offset="100%" stop-color="#c7d2fe" stop-opacity="0" />
+            </radialGradient>
+            <radialGradient id="mist-orb-bottom" cx="50%" cy="98%" r="44%">
+              <stop offset="0%" stop-color="#93c5fd" stop-opacity="0.66" />
+              <stop offset="50%" stop-color="#c4b5fd" stop-opacity="0.32" />
+              <stop offset="100%" stop-color="#e0e7ff" stop-opacity="0" />
+            </radialGradient>
+            <linearGradient id="mist-ray" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.62" />
+              <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+            </linearGradient>
+            <linearGradient id="mist-wave" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#93c5fd" stop-opacity="0.38" />
+              <stop offset="50%" stop-color="#a5b4fc" stop-opacity="0.3" />
+              <stop offset="100%" stop-color="#7dd3fc" stop-opacity="0.4" />
+            </linearGradient>
+          </defs>
+          <rect width="1440" height="900" fill="url(#mist-sky)" />
+          <rect width="1440" height="900" fill="url(#mist-sun)" />
+          <rect width="1440" height="900" fill="url(#mist-orb-1)" />
+          <rect width="1440" height="900" fill="url(#mist-orb-bottom)" />
+          <polygon points="90,0 390,0 740,900 300,900" fill="url(#mist-ray)" opacity="0.55" />
+          <polygon points="480,0 690,0 1130,900 840,900" fill="url(#mist-ray)" opacity="0.34" />
+          <g fill="none" stroke="#ffffff" stroke-opacity="0.72">
+            <circle cx="1170" cy="210" r="145" stroke-width="1.4" />
+            <circle cx="1170" cy="210" r="220" stroke-width="1" stroke-opacity="0.42" />
+            <circle cx="240" cy="690" r="165" stroke-width="1.2" stroke-opacity="0.48" />
+          </g>
+          <path
+            d="M0 760 C310 700 620 820 960 745 C1190 695 1340 765 1440 735 L1440 900 L0 900 Z"
+            fill="url(#mist-wave)"
+          />
+          <path
+            d="M0 832 C340 792 670 868 1020 816 C1220 786 1350 836 1440 818 L1440 900 L0 900 Z"
+            fill="#93c5fd"
+            opacity="0.34"
+          />
+        </svg>
+      </div>
+
+      <!-- 2. 深海：月光海面与荧光浮游星点 -->
+      <div class="scene-layer scene-ocean">
+        <svg
+          viewBox="0 0 1440 900"
+          preserveAspectRatio="xMidYMid slice"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            <linearGradient id="ocean-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#050e21" />
+              <stop offset="48%" stop-color="#0d264d" />
+              <stop offset="100%" stop-color="#19447a" />
+            </linearGradient>
+            <radialGradient id="ocean-moon-halo" cx="78%" cy="20%" r="38%">
+              <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.58" />
+              <stop offset="30%" stop-color="#60a5fa" stop-opacity="0.22" />
+              <stop offset="100%" stop-color="#1e3a8a" stop-opacity="0" />
+            </radialGradient>
+            <radialGradient id="ocean-abyss-glow" cx="24%" cy="76%" r="44%">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.22" />
+              <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0" />
+            </radialGradient>
+            <linearGradient id="ocean-wave-far" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.24" />
+              <stop offset="50%" stop-color="#60a5fa" stop-opacity="0.16" />
+              <stop offset="100%" stop-color="#818cf8" stop-opacity="0.22" />
+            </linearGradient>
+            <linearGradient id="ocean-wave-mid" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#0b1f42" stop-opacity="0.72" />
+              <stop offset="100%" stop-color="#1d4ed8" stop-opacity="0.38" />
+            </linearGradient>
+            <linearGradient id="ocean-wave-near" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#061229" stop-opacity="0.86" />
+              <stop offset="100%" stop-color="#0f2952" stop-opacity="0.72" />
+            </linearGradient>
+          </defs>
+          <rect width="1440" height="900" fill="url(#ocean-bg)" />
+          <rect width="1440" height="900" fill="url(#ocean-moon-halo)" />
+          <rect width="1440" height="900" fill="url(#ocean-abyss-glow)" />
+          <circle cx="1122" cy="176" r="46" fill="#eff6ff" opacity="0.88" />
+          <circle cx="1122" cy="176" r="62" fill="#bfdbfe" opacity="0.18" />
+          <g fill="#fef9c3" class="twinkle-stars">
+            <circle cx="168" cy="132" r="2" opacity="0.8" />
+            <circle cx="318" cy="84" r="1.4" opacity="0.65" />
+            <circle cx="496" cy="166" r="1.8" opacity="0.75" />
+            <circle cx="672" cy="96" r="2.2" opacity="0.85" />
+            <circle cx="888" cy="148" r="1.5" opacity="0.6" />
+            <circle cx="1294" cy="128" r="1.9" opacity="0.72" />
+            <circle cx="1340" cy="248" r="1.4" opacity="0.58" />
+            <circle cx="242" cy="286" r="1.5" opacity="0.52" />
+            <circle cx="776" cy="244" r="1.3" opacity="0.55" />
+          </g>
+          <g fill="#7dd3fc" opacity="0.45">
+            <circle cx="290" cy="610" r="3.2" />
+            <circle cx="420" cy="548" r="2.2" />
+            <circle cx="1010" cy="592" r="3.6" />
+            <circle cx="1185" cy="524" r="2.4" />
+            <circle cx="660" cy="634" r="2.6" />
+          </g>
+          <path
+            d="M0 618 C240 554 470 676 760 620 C1030 568 1245 654 1440 606 L1440 900 L0 900 Z"
+            fill="url(#ocean-wave-far)"
+          />
+          <path
+            d="M0 688 C290 638 560 742 880 684 C1130 640 1310 712 1440 680 L1440 900 L0 900 Z"
+            fill="url(#ocean-wave-mid)"
+          />
+          <path
+            d="M0 762 C340 726 610 806 950 756 C1180 722 1330 778 1440 754 L1440 900 L0 900 Z"
+            fill="url(#ocean-wave-near)"
+          />
+        </svg>
+      </div>
+
+      <!-- 3. 极光：北境夜空与丝绸极光帷幕 -->
+      <div class="scene-layer scene-aurora">
+        <svg
+          viewBox="0 0 1440 900"
+          preserveAspectRatio="xMidYMid slice"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            <linearGradient id="aurora-sky" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#050814" />
+              <stop offset="55%" stop-color="#0b142a" />
+              <stop offset="100%" stop-color="#111f3d" />
+            </linearGradient>
+            <linearGradient id="aurora-band-1" x1="0%" y1="0%" x2="100%" y2="30%">
+              <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0" />
+              <stop offset="28%" stop-color="#34d399" stop-opacity="0.52" />
+              <stop offset="62%" stop-color="#38bdf8" stop-opacity="0.46" />
+              <stop offset="100%" stop-color="#818cf8" stop-opacity="0" />
+            </linearGradient>
+            <linearGradient id="aurora-band-2" x1="0%" y1="0%" x2="100%" y2="10%">
+              <stop offset="0%" stop-color="#6366f1" stop-opacity="0" />
+              <stop offset="35%" stop-color="#818cf8" stop-opacity="0.42" />
+              <stop offset="68%" stop-color="#22d3ee" stop-opacity="0.46" />
+              <stop offset="100%" stop-color="#2dd4bf" stop-opacity="0" />
+            </linearGradient>
+            <filter id="aurora-blur" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="34" />
+            </filter>
+          </defs>
+          <rect width="1440" height="900" fill="url(#aurora-sky)" />
+          <g filter="url(#aurora-blur)" class="aurora-drift">
+            <path
+              d="M-80 350 C210 150 480 390 790 220 C1060 72 1280 260 1520 155 L1520 340 C1260 430 1040 270 760 390 C460 520 210 330 -80 480 Z"
+              fill="url(#aurora-band-1)"
+            />
+            <path
+              d="M-60 210 C280 80 560 280 910 140 C1150 46 1340 165 1510 105 L1510 250 C1300 320 1120 190 870 290 C540 415 260 225 -60 330 Z"
+              fill="url(#aurora-band-2)"
+            />
+          </g>
+          <g fill="#e2e8f0">
+            <circle cx="130" cy="96" r="1.5" opacity="0.82" />
+            <circle cx="290" cy="148" r="1.2" opacity="0.62" />
+            <circle cx="430" cy="72" r="1.9" opacity="0.88" />
+            <circle cx="620" cy="126" r="1.3" opacity="0.68" />
+            <circle cx="810" cy="64" r="1.7" opacity="0.78" />
+            <circle cx="995" cy="112" r="1.4" opacity="0.72" />
+            <circle cx="1180" cy="84" r="2.1" opacity="0.84" />
+            <circle cx="1348" cy="166" r="1.4" opacity="0.64" />
+            <circle cx="218" cy="242" r="1.2" opacity="0.54" />
+            <circle cx="1080" cy="228" r="1.3" opacity="0.58" />
+          </g>
+          <path
+            d="M0 786 L185 712 L340 764 L545 692 L748 760 L960 698 L1178 756 L1335 706 L1440 742 L1440 900 L0 900 Z"
+            fill="#070e1f"
+            opacity="0.88"
+          />
+          <path
+            d="M0 822 C310 788 640 842 980 802 C1190 778 1340 818 1440 806 L1440 900 L0 900 Z"
+            fill="#0a1630"
+            opacity="0.92"
+          />
+        </svg>
+      </div>
+
+      <!-- 4. 樱空：柔粉晴空与蓬松云海 -->
+      <div class="scene-layer scene-sakura">
+        <svg
+          viewBox="0 0 1440 900"
+          preserveAspectRatio="xMidYMid slice"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            <linearGradient id="sakura-sky" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ffe0ec" />
+              <stop offset="46%" stop-color="#f9dce9" />
+              <stop offset="100%" stop-color="#dbeafe" />
+            </linearGradient>
+            <radialGradient id="sakura-sun" cx="80%" cy="14%" r="42%">
+              <stop offset="0%" stop-color="#fff7ed" stop-opacity="0.92" />
+              <stop offset="40%" stop-color="#f472b6" stop-opacity="0.36" />
+              <stop offset="100%" stop-color="#fbcfe8" stop-opacity="0" />
+            </radialGradient>
+            <radialGradient id="sakura-glow-left" cx="14%" cy="12%" r="34%">
+              <stop offset="0%" stop-color="#f9a8d4" stop-opacity="0.5" />
+              <stop offset="100%" stop-color="#f9a8d4" stop-opacity="0" />
+            </radialGradient>
+            <linearGradient id="sakura-cloud-back" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72" />
+              <stop offset="100%" stop-color="#f9a8d4" stop-opacity="0.46" />
+            </linearGradient>
+            <linearGradient id="sakura-cloud-front" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9" />
+              <stop offset="100%" stop-color="#e9d5ff" stop-opacity="0.74" />
+            </linearGradient>
+          </defs>
+          <rect width="1440" height="900" fill="url(#sakura-sky)" />
+          <rect width="1440" height="900" fill="url(#sakura-sun)" />
+          <rect width="1440" height="900" fill="url(#sakura-glow-left)" />
+          <g fill="#f9a8d4" opacity="0.42">
+            <ellipse cx="260" cy="210" rx="8" ry="4.2" transform="rotate(-24 260 210)" />
+            <ellipse cx="485" cy="142" rx="6.5" ry="3.5" transform="rotate(18 485 142)" />
+            <ellipse cx="965" cy="196" rx="7.5" ry="4" transform="rotate(-32 965 196)" />
+            <ellipse cx="1220" cy="312" rx="6" ry="3.2" transform="rotate(28 1220 312)" />
+            <ellipse cx="182" cy="436" rx="7" ry="3.8" transform="rotate(-14 182 436)" />
+            <ellipse cx="1115" cy="488" rx="8" ry="4.2" transform="rotate(22 1115 488)" />
+          </g>
+          <path
+            d="M0 710 Q110 648 220 688 Q350 618 495 676 Q640 626 780 684 Q925 612 1085 674 Q1245 628 1440 682 L1440 900 L0 900 Z"
+            fill="url(#sakura-cloud-back)"
+          />
+          <path
+            d="M0 778 Q160 718 320 762 Q480 694 655 758 Q830 708 1005 764 Q1185 710 1440 762 L1440 900 L0 900 Z"
+            fill="url(#sakura-cloud-front)"
+          />
+        </svg>
+      </div>
+
+      <!-- 5. 暮海：紫金日落与晚霞海面 -->
+      <div class="scene-layer scene-sunset">
+        <svg
+          viewBox="0 0 1440 900"
+          preserveAspectRatio="xMidYMid slice"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            <linearGradient id="sunset-sky" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#17163b" />
+              <stop offset="34%" stop-color="#48286b" />
+              <stop offset="62%" stop-color="#b84d7b" />
+              <stop offset="82%" stop-color="#f28f6b" />
+              <stop offset="100%" stop-color="#fbd288" />
+            </linearGradient>
+            <radialGradient id="sunset-sun-glow" cx="50%" cy="66%" r="38%">
+              <stop offset="0%" stop-color="#fef3c7" stop-opacity="0.92" />
+              <stop offset="36%" stop-color="#fda4af" stop-opacity="0.42" />
+              <stop offset="100%" stop-color="#f472b6" stop-opacity="0" />
+            </radialGradient>
+            <linearGradient id="sunset-sea" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#2c1d4c" stop-opacity="0.72" />
+              <stop offset="48%" stop-color="#1d1842" stop-opacity="0.88" />
+              <stop offset="100%" stop-color="#10112e" stop-opacity="0.95" />
+            </linearGradient>
+          </defs>
+          <rect width="1440" height="900" fill="url(#sunset-sky)" />
+          <rect width="1440" height="900" fill="url(#sunset-sun-glow)" />
+          <circle cx="720" cy="618" r="76" fill="#fef3c7" opacity="0.84" />
+          <g fill="#fde68a" opacity="0.64">
+            <circle cx="212" cy="116" r="1.6" />
+            <circle cx="448" cy="84" r="1.3" />
+            <circle cx="980" cy="96" r="1.7" />
+            <circle cx="1240" cy="144" r="1.4" />
+          </g>
+          <rect y="642" width="1440" height="258" fill="url(#sunset-sea)" />
+          <g fill="#fde68a" opacity="0.42">
+            <rect x="612" y="662" width="216" height="4" rx="2" />
+            <rect x="640" y="684" width="160" height="3.5" rx="2" opacity="0.78" />
+            <rect x="662" y="708" width="116" height="3" rx="1.5" opacity="0.65" />
+            <rect x="678" y="734" width="84" height="2.5" rx="1.5" opacity="0.48" />
+            <rect x="692" y="762" width="56" height="2" rx="1" opacity="0.35" />
+          </g>
+        </svg>
+      </div>
     </div>
 
-    <!-- 左上角极简品牌与交互提示（不阻挡主舞台） -->
-    <header class="corner-brand" data-tablepet-ui="brand">
-      <div class="brand-line">
-        <span class="brand-dot" aria-hidden="true"></span>
-        <h1 class="brand-name">大肥鱼</h1>
-        <span class="brand-tag">TablePet</span>
-      </div>
-      <p class="brand-hint">
-        单击空白慢走过来 · 双击快跑过来 · 戳一戳 / 摸头 / 拖拽拎起 · 右键呼出设置
-      </p>
-    </header>
+    <!-- 左上角：极简液态玻璃交互提示（不显示项目名） -->
+    <div class="corner-hint liquid-glass" data-tablepet-ui="hint" aria-label="交互提示">
+      <span>单击空白慢走</span>
+      <i class="hint-sep" aria-hidden="true"></i>
+      <span>双击快跑</span>
+      <i class="hint-sep" aria-hidden="true"></i>
+      <span>戳一戳 / 摸头 / 拖拽</span>
+      <i class="hint-sep" aria-hidden="true"></i>
+      <span>右键打开设置</span>
+    </div>
 
-    <!-- 右上角渲染状态徽章与交互提示 -->
-    <aside class="corner-status" data-tablepet-ui="status" aria-live="polite">
-      <span id="status-state" class="status-pill">正在唤醒大肥鱼…</span>
+    <!-- 右上角：液态玻璃桌宠状态显示 + 下拉切换 -->
+    <aside class="corner-status" data-tablepet-ui="status">
+      <button
+        type="button"
+        id="status-trigger"
+        class="status-trigger liquid-glass"
+        aria-haspopup="listbox"
+        aria-expanded="false"
+        aria-controls="state-menu"
+      >
+        <span id="status-dot" class="status-dot" data-state="Idle" aria-hidden="true"></span>
+        <span id="status-label" class="status-label">正在唤醒…</span>
+        <svg class="status-chevron" viewBox="0 0 16 16" aria-hidden="true">
+          <path
+            d="M4.2 6.2 8 10l3.8-3.8"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
+
+      <div
+        id="state-menu"
+        class="state-menu liquid-glass"
+        role="listbox"
+        aria-label="选择桌宠状态"
+        hidden
+      >
+        <button type="button" class="state-option" role="option" data-pet-state="Idle">
+          <span class="state-option-dot" data-state="Idle" aria-hidden="true"></span>
+          <span class="state-option-name">悠闲待机</span>
+          <span class="state-option-check" aria-hidden="true">✓</span>
+        </button>
+        <button type="button" class="state-option" role="option" data-pet-state="Walk">
+          <span class="state-option-dot" data-state="Walk" aria-hidden="true"></span>
+          <span class="state-option-name">慢悠悠散步</span>
+          <span class="state-option-check" aria-hidden="true">✓</span>
+        </button>
+        <button type="button" class="state-option" role="option" data-pet-state="Run">
+          <span class="state-option-dot" data-state="Run" aria-hidden="true"></span>
+          <span class="state-option-name">欢快小跑</span>
+          <span class="state-option-check" aria-hidden="true">✓</span>
+        </button>
+        <button type="button" class="state-option" role="option" data-pet-state="LookAround">
+          <span class="state-option-dot" data-state="LookAround" aria-hidden="true"></span>
+          <span class="state-option-name">好奇张望</span>
+          <span class="state-option-check" aria-hidden="true">✓</span>
+        </button>
+        <button type="button" class="state-option" role="option" data-pet-state="HappyBounce">
+          <span class="state-option-dot" data-state="HappyBounce" aria-hidden="true"></span>
+          <span class="state-option-name">开心雀跃</span>
+          <span class="state-option-check" aria-hidden="true">✓</span>
+        </button>
+        <button type="button" class="state-option" role="option" data-pet-state="Sleep">
+          <span class="state-option-dot" data-state="Sleep" aria-hidden="true"></span>
+          <span class="state-option-name">打瞌睡 Zzz</span>
+          <span class="state-option-check" aria-hidden="true">✓</span>
+        </button>
+      </div>
     </aside>
 
-    <!-- 嵌入代码弹层（在底部快捷栏上方轻巧展开） -->
-    <section
-      id="embed-panel"
-      class="embed-panel"
-      data-tablepet-ui="embed-panel"
-      hidden
-      aria-label="网页嵌入代码"
+    <!-- 底部居中：液态玻璃背景切换栏 -->
+    <nav
+      class="floating-dock liquid-glass"
+      data-tablepet-ui="dock"
+      role="group"
+      aria-label="切换场景背景"
     >
-      <div class="embed-header">
-        <div class="embed-tabs" role="tablist">
-          <button
-            type="button"
-            class="embed-tab is-active"
-            role="tab"
-            aria-selected="true"
-            data-snippet-mode="script"
-          >
-            一行脚本自动挂载
-          </button>
-          <button
-            type="button"
-            class="embed-tab"
-            role="tab"
-            aria-selected="false"
-            data-snippet-mode="element"
-          >
-            &lt;table-pet&gt; 自定义标签
-          </button>
-        </div>
-        <button type="button" id="embed-close" class="icon-close" aria-label="关闭代码面板">
-          ×
-        </button>
-      </div>
-      <pre class="embed-code"><code id="embed-code-text"></code></pre>
-      <div class="embed-footer">
-        <span class="embed-note">Shadow DOM 样式隔离，不阻断宿主页面点击与文字选择。</span>
-        <button type="button" id="embed-copy-btn" class="primary-btn">复制代码</button>
-      </div>
-    </section>
-
-    <!-- 底部居中悬浮快捷栏 -->
-    <nav class="floating-dock" data-tablepet-ui="dock" aria-label="体验页快捷控制栏">
-      <div class="dock-group" role="group" aria-label="切换预览背景">
-        <button type="button" class="dock-btn is-active" data-bg-btn="light">浅色</button>
-        <button type="button" class="dock-btn" data-bg-btn="dark">深色</button>
-        <button type="button" class="dock-btn" data-bg-btn="scene">海景</button>
-        <button type="button" class="dock-btn" data-bg-btn="grid">网格</button>
-      </div>
-
-      <span class="dock-divider" aria-hidden="true"></span>
-
-      <div class="dock-group">
-        <button type="button" id="btn-reset" class="dock-btn">重置位置</button>
-        <button type="button" id="btn-reset-all" class="dock-btn">还原所有设置</button>
-        <button type="button" id="btn-menu" class="dock-btn">设置菜单</button>
-        <button type="button" id="btn-embed" class="dock-btn" aria-expanded="false">
-          嵌入代码
-        </button>
-        <button type="button" id="btn-debug" class="dock-btn" hidden>骨骼调试</button>
-        <a href="./embed-demo.html" class="dock-link">嵌入演示</a>
-      </div>
+      <button type="button" class="bg-pill is-active" data-bg-btn="mist" aria-pressed="true">
+        <span class="bg-swatch swatch-mist" aria-hidden="true"></span>
+        <span>晨光</span>
+      </button>
+      <button type="button" class="bg-pill" data-bg-btn="ocean" aria-pressed="false">
+        <span class="bg-swatch swatch-ocean" aria-hidden="true"></span>
+        <span>深海</span>
+      </button>
+      <button type="button" class="bg-pill" data-bg-btn="aurora" aria-pressed="false">
+        <span class="bg-swatch swatch-aurora" aria-hidden="true"></span>
+        <span>极光</span>
+      </button>
+      <button type="button" class="bg-pill" data-bg-btn="sakura" aria-pressed="false">
+        <span class="bg-swatch swatch-sakura" aria-hidden="true"></span>
+        <span>樱空</span>
+      </button>
+      <button type="button" class="bg-pill" data-bg-btn="sunset" aria-pressed="false">
+        <span class="bg-swatch swatch-sunset" aria-hidden="true"></span>
+        <span>暮海</span>
+      </button>
     </nav>
 
     <!-- 桌宠挂载容器 -->

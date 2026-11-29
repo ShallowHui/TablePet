@@ -13,7 +13,12 @@ export type {
   ViewName,
 } from './assets/types.ts';
 export { BehaviorFSM } from './behavior/fsm.ts';
-export type { BehaviorCallbacks, BehaviorOptions, PetState } from './behavior/fsm.ts';
+export type {
+  BehaviorCallbacks,
+  BehaviorOptions,
+  PetState,
+  SelectablePetState,
+} from './behavior/fsm.ts';
 export { BlankClickClassifier, computeSafeSummonTarget } from './behavior/summon.ts';
 export type { BlankClickEvent, ClassifiedSummon, SafeSummonParams } from './behavior/summon.ts';
 export { mountTablePet, PetEngine } from './engine/pet-engine.ts';
@@ -41,4 +46,6 @@ export type { MeshBuildOptions, SkinnedMeshData } from './rig/mesh.ts';
 export { MAX_BONES, SkeletonInstance } from './rig/skeleton.ts';
 export type { BonePoseDelta, SkeletonPose, SolvedSkeleton } from './rig/skeleton.ts';
 export { formatCompanionDuration } from './ui/format.ts';
+export { attachLiquidGlass, computeLiquidGlassMaps } from './ui/liquid-glass.ts';
+export type { LiquidGlassHandle, LiquidGlassMaps, LiquidGlassOptions } from './ui/liquid-glass.ts';
 export { PetContextMenu } from './ui/menu.ts';

@@ -4,6 +4,9 @@ import { computeSafeSummonTarget } from './summon.ts';
 export type PetState =
   'Idle' | 'Walk' | 'Run' | 'LookAround' | 'HappyBounce' | 'Sleep' | 'Dragged' | 'Landing';
 
+/** Behavioral states that can be manually selected from UI controls. */
+export type SelectablePetState = 'Idle' | 'Walk' | 'Run' | 'LookAround' | 'HappyBounce' | 'Sleep';
+
 export interface BehaviorCallbacks {
   onSpawnParticle?: (kind: 'heart' | 'zzz', x: number, y: number) => void;
   onSquash?: (impulse: number) => void;
@@ -172,6 +175,44 @@ export class BehaviorFSM {
     this.transition('Landing', 0.28);
   }
 
+  /** Manually switch to a core behavioral state (e.g. from a state selector UI). */
+  setState(next: SelectablePetState): void {
+    if (this.state === 'Dragged') return;
+
+    if (next === 'Sleep') {
+      this.target = null;
+      this.isSummonMove = false;
+      this.zzzTimer = 0.25;
+      this.transition('Sleep');
+      return;
+    }
+
+    this.lastInteractionMs = this.clock();
+
+    switch (next) {
+      case 'Idle':
+        this.target = null;
+        this.isSummonMove = false;
+        this.transition('Idle', 5.0 + this.random() * 3.0);
+        break;
+      case 'LookAround':
+        this.target = null;
+        this.isSummonMove = false;
+        this.transition('LookAround', 3.0 + this.random() * 1.2);
+        break;
+      case 'HappyBounce':
+        this.poke();
+        break;
+      case 'Walk':
+      case 'Run': {
+        this.isSummonMove = true;
+        this.target = this.pickRoamTarget(next === 'Run' ? 220 : 140);
+        this.transition(next);
+        break;
+      }
+    }
+  }
+
   private clampPosition(): void {
     const mx = Math.min(this.viewportW * 0.45, 44 * this.scale);
     const mTop = Math.min(this.viewportH * 0.45, 136 * this.scale);
@@ -180,7 +221,7 @@ export class BehaviorFSM {
     this.y = clamp(this.y, mTop, Math.max(mTop, this.viewportH - mBottom));
   }
 
-  private pickRoamTarget(): Vec2 {
+  private pickRoamTarget(minDist = 80): Vec2 {
     const mx = Math.min(this.viewportW * 0.4, 62 * this.scale);
     const mTop = Math.min(this.viewportH * 0.4, 146 * this.scale);
     const mBottom = Math.min(this.viewportH * 0.4, 24 * this.scale);
@@ -189,10 +230,10 @@ export class BehaviorFSM {
     const spanY = Math.max(1, this.viewportH - mTop - mBottom);
 
     // Pick a nearby-to-medium comfortable roam target
-    for (let attempt = 0; attempt < 6; attempt++) {
+    for (let attempt = 0; attempt < 8; attempt++) {
       const tx = mx + this.random() * spanX;
       const ty = mTop + this.random() * spanY;
-      if (Math.hypot(tx - this.x, ty - this.y) >= 80) {
+      if (Math.hypot(tx - this.x, ty - this.y) >= minDist) {
         return { x: tx, y: ty };
       }
     }

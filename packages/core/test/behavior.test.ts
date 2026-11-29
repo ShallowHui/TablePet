@@ -259,4 +259,45 @@ describe('behavior FSM, summon placement, and click classifier', () => {
     // Previously snapping from peak LookAround (~0.09 rad) to 0 produced a 0.09 rad single-frame jump.
     expect(maxHeadStep).toBeLessThan(0.02);
   });
+
+  it('supports manual state selection for Idle, Walk, Run, LookAround, HappyBounce, and Sleep', () => {
+    const nowMs = 0;
+    const particles: string[] = [];
+    const fsm = new BehaviorFSM({
+      x: 400,
+      y: 400,
+      viewportW: 1280,
+      viewportH: 720,
+      roamEnabled: false,
+      clock: () => nowMs,
+      random: () => 0.75,
+      callbacks: {
+        onSpawnParticle: (k) => particles.push(k),
+      },
+    });
+
+    fsm.setState('Sleep');
+    expect(fsm.state).toBe('Sleep');
+    fsm.update(0.3);
+    expect(particles).toContain('zzz');
+
+    fsm.setState('Walk');
+    expect(fsm.state).toBe('Walk');
+    expect(fsm.target).not.toBeNull();
+
+    fsm.setState('Run');
+    expect(fsm.state).toBe('Run');
+    expect(fsm.target).not.toBeNull();
+
+    fsm.setState('LookAround');
+    expect(fsm.state).toBe('LookAround');
+    expect(fsm.target).toBeNull();
+
+    fsm.setState('HappyBounce');
+    expect(fsm.state).toBe('HappyBounce');
+    expect(particles).toContain('heart');
+
+    fsm.setState('Idle');
+    expect(fsm.state).toBe('Idle');
+  });
 });

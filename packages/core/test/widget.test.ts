@@ -30,6 +30,7 @@ function createFakeHandle(): TablePetHandle & {
     setScale: vi.fn(),
     setRoamEnabled: vi.fn(),
     setSummonMode: vi.fn(),
+    setState: vi.fn(),
     setDebug: vi.fn(),
     resetPosition: vi.fn(),
     resetSettings: vi.fn(),
