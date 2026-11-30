@@ -30,6 +30,7 @@ pub fn setup_global_shortcut(app: &AppHandle, state: Arc<SharedState>) {
             let clamped_x = lx.clamp(24.0, (geom.logical_width() - 24.0).max(24.0));
             let clamped_y = ly.clamp(24.0, (geom.logical_height() - 24.0).max(24.0));
 
+            crate::overlay::ensure_overlay_visible(app_handle);
             let _ = app_handle.emit(
                 "summon-shortcut",
                 SummonShortcutPayload {

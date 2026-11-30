@@ -10,22 +10,7 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [
-      {
-        "label": "main",
-        "title": "TablePet — DeepSeek 大肥鱼",
-        "width": 1280,
-        "height": 720,
-        "resizable": false,
-        "decorations": false,
-        "transparent": true,
-        "alwaysOnTop": true,
-        "skipTaskbar": true,
-        "shadow": false,
-        "visible": false,
-        "focus": false
-      }
-    ],
+    "windows": [],
     "security": {
       "csp": null
     }

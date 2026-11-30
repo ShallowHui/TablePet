@@ -124,6 +124,7 @@ pub fn setup_tray(app: &AppHandle, state: Arc<SharedState>) -> tauri::Result<Tra
     builder
         .on_menu_event(move |app_handle, event| match event.id.as_ref() {
             ID_OPEN_MENU => {
+                crate::overlay::ensure_overlay_visible(app_handle);
                 let _ = app_handle.emit("open-menu", ());
             }
             ID_TOGGLE_ROAM => {
@@ -168,7 +169,9 @@ pub fn setup_tray(app: &AppHandle, state: Arc<SharedState>) -> tauri::Result<Tra
                 ..
             } = event
             {
-                let _ = tray.app_handle().emit("open-menu", ());
+                let app_handle = tray.app_handle();
+                crate::overlay::ensure_overlay_visible(app_handle);
+                let _ = app_handle.emit("open-menu", ());
             }
         })
         .build(app)?;

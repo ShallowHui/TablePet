@@ -3,6 +3,7 @@ mod input;
 mod overlay;
 mod shortcut;
 mod state;
+mod storage;
 mod tray;
 
 use input::GlobalClickManager;
@@ -10,8 +11,12 @@ use state::{PlatformCapabilities, Rect, SharedState, SummonMode};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
+use storage::DataPaths;
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
+use tauri_plugin_store::StoreExt;
 use tray::TrayHandles;
+
+const STORE_KEY: &str = "preferences";
 
 struct RuntimeHandles {
     click_manager: Mutex<Option<GlobalClickManager>>,
@@ -70,10 +75,29 @@ fn get_platform_capabilities(handles: State<'_, RuntimeHandles>) -> PlatformCapa
 }
 
 #[tauri::command]
+fn load_preferences(
+    app: AppHandle,
+    paths: State<'_, DataPaths>,
+) -> Result<Option<serde_json::Value>, String> {
+    let store = app.store(&paths.store_file).map_err(|e| e.to_string())?;
+    Ok(store.get(STORE_KEY))
+}
+
+#[tauri::command]
+fn save_preferences(
+    data: serde_json::Value,
+    app: AppHandle,
+    paths: State<'_, DataPaths>,
+) -> Result<(), String> {
+    let store = app.store(&paths.store_file).map_err(|e| e.to_string())?;
+    store.set(STORE_KEY, data);
+    store.save().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn show_overlay(app: AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
-        let _ = window.show();
-        let _ = window.set_always_on_top(true);
+        overlay::show_overlay_window(&window);
     }
 }
 
@@ -126,6 +150,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            overlay::ensure_overlay_visible(app);
             let _ = app.emit("open-menu", ());
         }))
         .plugin(tauri_plugin_store::Builder::new().build())
@@ -135,6 +160,8 @@ pub fn run() {
             set_hit_regions,
             sync_settings,
             get_platform_capabilities,
+            load_preferences,
+            save_preferences,
             show_overlay,
             quit,
             confirm_quit
@@ -142,7 +169,16 @@ pub fn run() {
         .setup(move |app| {
             let handle = app.handle().clone();
 
-            overlay::setup_fullscreen_overlay(&handle, &shared_state);
+            let exe_path = std::env::current_exe().ok();
+            let exe_dir = exe_path.as_deref().and_then(std::path::Path::parent);
+            let fallback_dir = app
+                .path()
+                .app_local_data_dir()
+                .unwrap_or_else(|_| std::env::temp_dir().join("TablePet"));
+            let data_paths = storage::resolve_data_paths(exe_dir, &fallback_dir);
+
+            overlay::create_overlay_window(&handle, &shared_state, &data_paths.webview_dir)?;
+            app.manage(data_paths);
 
             let tray_handles = tray::setup_tray(&handle, Arc::clone(&shared_state))?;
             app.manage(tray_handles);

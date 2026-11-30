@@ -3,19 +3,25 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   TauriPlatformAdapter,
   TauriStorageAdapter,
-  type StoreLike,
   type TauriBridge,
 } from '../src/tauri-adapter.ts';
 
 function createMockBridge() {
   const handlers = new Map<string, Array<(payload: unknown) => void>>();
   const invoked: Array<{ cmd: string; args?: Record<string, unknown> }> = [];
+  let persisted: unknown = null;
 
   const bridge: TauriBridge = {
     async invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
       invoked.push({ cmd, args });
       if (cmd === 'get_platform_capabilities') {
         return { exit: true, modifierSummon: true, globalClick: true } as T;
+      }
+      if (cmd === 'load_preferences') {
+        return persisted as T;
+      }
+      if (cmd === 'save_preferences') {
+        persisted = args?.data ?? null;
       }
       return undefined as T;
     },
@@ -38,24 +44,17 @@ function createMockBridge() {
     }
   };
 
-  return { bridge, invoked, emit };
+  const setPersisted = (val: unknown) => {
+    persisted = val;
+  };
+
+  return { bridge, invoked, emit, setPersisted };
 }
 
 describe('TauriStorageAdapter', () => {
-  it('saves and loads validated preference data', async () => {
-    const map = new Map<string, unknown>();
-    const saveSpy = vi.fn(async () => {});
-    const mockStore: StoreLike = {
-      async get<T>(key: string) {
-        return map.get(key) as T | undefined;
-      },
-      async set(key: string, value: unknown) {
-        map.set(key, value);
-      },
-      save: saveSpy,
-    };
-
-    const storage = new TauriStorageAdapter(async () => mockStore);
+  it('saves and loads validated preference data via Rust store commands', async () => {
+    const { bridge, invoked } = createMockBridge();
+    const storage = new TauriStorageAdapter(bridge);
     expect(await storage.load()).toBeNull();
 
     const data: TablePetStoreData = {
@@ -65,22 +64,17 @@ describe('TauriStorageAdapter', () => {
       lastAnchor: { xRatio: 0.4, yRatio: 0.6 },
     };
     await storage.save(data);
-    expect(saveSpy).toHaveBeenCalledTimes(1);
+    expect(invoked.some((i) => i.cmd === 'save_preferences')).toBe(true);
 
     const loaded = await storage.load();
     expect(loaded).toEqual(data);
   });
 
   it('clamps out-of-range persisted values gracefully', async () => {
-    const mockStore: StoreLike = {
-      async get<T>() {
-        return { scale: 99, roamEnabled: 'bad', summonMode: 'unknown' } as T;
-      },
-      async set() {},
-      async save() {},
-    };
+    const { bridge, setPersisted } = createMockBridge();
+    setPersisted({ scale: 99, roamEnabled: 'bad', summonMode: 'unknown' });
 
-    const storage = new TauriStorageAdapter(async () => mockStore);
+    const storage = new TauriStorageAdapter(bridge);
     const loaded = await storage.load();
     expect(loaded).toEqual({
       scale: 1.4,

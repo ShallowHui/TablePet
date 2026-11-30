@@ -9,10 +9,6 @@ import {
 } from '@tablepet/core';
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import { Store } from '@tauri-apps/plugin-store';
-
-const STORE_FILENAME = 'tablepet.json';
-const STORE_KEY = 'preferences';
 
 export interface GlobalClickPayload {
   x: number;
@@ -42,58 +38,35 @@ const defaultBridge: TauriBridge = {
   listen: (event, handler) => listen(event, (ev) => handler(ev.payload as never)),
 };
 
-export interface StoreLike {
-  get<T>(key: string): Promise<T | undefined>;
-  set(key: string, value: unknown): Promise<void>;
-  save(): Promise<void>;
-}
-
 /**
- * Persists lightweight user preferences into `tablepet.json` via `@tauri-apps/plugin-store`.
+ * Persists lightweight user preferences into `<install_dir>/data/tablepet.json` via Rust
+ * `tauri-plugin-store` commands (falling back to app local data only if install dir is read-only).
  * Companion duration is never stored here (in-memory per session only).
  */
 export class TauriStorageAdapter implements StorageAdapter {
-  private storePromise: Promise<StoreLike | null> | null = null;
-  private readonly loader: () => Promise<StoreLike>;
+  private readonly bridge: TauriBridge;
 
-  constructor(loader?: () => Promise<StoreLike>) {
-    this.loader = loader ?? (() => Store.load(STORE_FILENAME));
-  }
-
-  private getStore(): Promise<StoreLike | null> {
-    if (!this.storePromise) {
-      this.storePromise = this.loader().catch((err: unknown) => {
-        console.warn('[TablePet Desktop] Failed to open plugin-store:', err);
-        return null;
-      });
-    }
-    return this.storePromise;
+  constructor(bridge?: TauriBridge) {
+    this.bridge = bridge ?? defaultBridge;
   }
 
   async load(): Promise<Partial<TablePetStoreData> | null> {
-    const store = await this.getStore();
-    if (!store) return null;
-
     try {
-      const raw = await store.get<unknown>(STORE_KEY);
+      const raw = await this.bridge.invoke<unknown>('load_preferences');
       if (raw === undefined || raw === null) return null;
       return validateAndMigrateStoreData(raw);
     } catch (err) {
-      console.warn('[TablePet Desktop] Failed to load preferences from plugin-store:', err);
+      console.warn('[TablePet Desktop] Failed to load preferences:', err);
       return null;
     }
   }
 
   async save(data: TablePetStoreData): Promise<void> {
-    const store = await this.getStore();
-    if (!store) return;
-
     const clean = validateAndMigrateStoreData(data);
     try {
-      await store.set(STORE_KEY, clean);
-      await store.save();
+      await this.bridge.invoke('save_preferences', { data: clean });
     } catch (err) {
-      console.warn('[TablePet Desktop] Failed to save preferences to plugin-store:', err);
+      console.warn('[TablePet Desktop] Failed to save preferences:', err);
     }
   }
 }
@@ -118,8 +91,8 @@ export class TauriPlatformAdapter implements PlatformAdapter {
   private readonly beforeQuitListeners = new Set<() => void>();
 
   constructor(opts?: { storage?: StorageAdapter; bridge?: TauriBridge }) {
-    this.storage = opts?.storage ?? new TauriStorageAdapter();
     this.bridge = opts?.bridge ?? defaultBridge;
+    this.storage = opts?.storage ?? new TauriStorageAdapter(this.bridge);
   }
 
   async init(): Promise<void> {
