@@ -24,8 +24,3 @@ coverage/
 *.log
 .DS_Store
 Thumbs.db
-
-# Local docs (kept locally, not tracked in git)
-GEMINI.md
-PROD.md
-PLAN.md
