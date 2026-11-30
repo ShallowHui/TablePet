@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Minimal permissions for TablePet desktop overlay",
   "windows": ["main"],
-  "permissions": ["core:default", "core:event:default", "store:default", "global-shortcut:default"]
+  "permissions": ["core:default", "core:event:default"]
 }

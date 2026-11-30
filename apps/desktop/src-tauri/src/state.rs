@@ -28,6 +28,51 @@ pub struct PlatformCapabilities {
     pub global_click: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AnchorRatio {
+    pub x_ratio: f64,
+    pub y_ratio: f64,
+}
+
+/// Strictly typed user preference schema persisted in `data/tablepet.json`.
+/// Rejects unknown fields and clamps numeric ranges on the Rust side as defense-in-depth.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct StoredPreferences {
+    pub scale: f64,
+    pub roam_enabled: bool,
+    pub summon_mode: SummonMode,
+    pub last_anchor: AnchorRatio,
+}
+
+impl StoredPreferences {
+    pub fn sanitized(self) -> Self {
+        let scale = if self.scale.is_finite() {
+            (self.scale.clamp(0.7, 1.4) * 100.0).round() / 100.0
+        } else {
+            1.0
+        };
+        let x_ratio = if self.last_anchor.x_ratio.is_finite() {
+            self.last_anchor.x_ratio.clamp(0.05, 0.95)
+        } else {
+            0.78
+        };
+        let y_ratio = if self.last_anchor.y_ratio.is_finite() {
+            self.last_anchor.y_ratio.clamp(0.1, 0.95)
+        } else {
+            0.82
+        };
+
+        Self {
+            scale,
+            roam_enabled: self.roam_enabled,
+            summon_mode: self.summon_mode,
+            last_anchor: AnchorRatio { x_ratio, y_ratio },
+        }
+    }
+}
+
 /// Physical monitor geometry backing the full-screen overlay window.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct OverlayGeometry {
@@ -284,5 +329,27 @@ mod tests {
             h: 100.0,
         };
         assert!(!point_in_rect(10.0, 50.0, &empty, 6.0));
+    }
+
+    #[test]
+    fn sanitizes_preferences_and_rejects_unknown_fields() {
+        let dirty = StoredPreferences {
+            scale: 9.9,
+            roam_enabled: false,
+            summon_mode: SummonMode::ModifierClick,
+            last_anchor: AnchorRatio {
+                x_ratio: f64::NAN,
+                y_ratio: -2.0,
+            },
+        };
+        let clean = dirty.sanitized();
+        assert_eq!(clean.scale, 1.4);
+        assert!(!clean.roam_enabled);
+        assert_eq!(clean.summon_mode, SummonMode::ModifierClick);
+        assert!((clean.last_anchor.x_ratio - 0.78).abs() < 1e-6);
+        assert!((clean.last_anchor.y_ratio - 0.1).abs() < 1e-6);
+
+        let with_extra = r#"{"scale":1.0,"roamEnabled":true,"summonMode":"global_click","lastAnchor":{"xRatio":0.5,"yRatio":0.5},"unexpected":123}"#;
+        assert!(serde_json::from_str::<StoredPreferences>(with_extra).is_err());
     }
 }

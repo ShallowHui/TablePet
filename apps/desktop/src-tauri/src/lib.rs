@@ -7,7 +7,7 @@ mod storage;
 mod tray;
 
 use input::GlobalClickManager;
-use state::{PlatformCapabilities, Rect, SharedState, SummonMode};
+use state::{PlatformCapabilities, Rect, SharedState, StoredPreferences, SummonMode};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
@@ -78,19 +78,30 @@ fn get_platform_capabilities(handles: State<'_, RuntimeHandles>) -> PlatformCapa
 fn load_preferences(
     app: AppHandle,
     paths: State<'_, DataPaths>,
-) -> Result<Option<serde_json::Value>, String> {
+) -> Result<Option<StoredPreferences>, String> {
     let store = app.store(&paths.store_file).map_err(|e| e.to_string())?;
-    Ok(store.get(STORE_KEY))
+    let Some(raw) = store.get(STORE_KEY) else {
+        return Ok(None);
+    };
+    match serde_json::from_value::<StoredPreferences>(raw) {
+        Ok(prefs) => Ok(Some(prefs.sanitized())),
+        Err(err) => {
+            eprintln!("[TablePet] Ignoring invalid stored preferences: {}", err);
+            Ok(None)
+        }
+    }
 }
 
 #[tauri::command]
 fn save_preferences(
-    data: serde_json::Value,
+    data: StoredPreferences,
     app: AppHandle,
     paths: State<'_, DataPaths>,
 ) -> Result<(), String> {
+    let clean = data.sanitized();
+    let value = serde_json::to_value(clean).map_err(|e| e.to_string())?;
     let store = app.store(&paths.store_file).map_err(|e| e.to_string())?;
-    store.set(STORE_KEY, data);
+    store.set(STORE_KEY, value);
     store.save().map_err(|e| e.to_string())
 }
 
