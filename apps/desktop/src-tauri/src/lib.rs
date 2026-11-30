@@ -1,0 +1,178 @@
+mod hittest;
+mod input;
+mod overlay;
+mod shortcut;
+mod state;
+mod tray;
+
+use input::GlobalClickManager;
+use state::{PlatformCapabilities, Rect, SharedState, SummonMode};
+use std::sync::{Arc, Mutex};
+use std::thread::{self, JoinHandle};
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
+use tray::TrayHandles;
+
+struct RuntimeHandles {
+    click_manager: Mutex<Option<GlobalClickManager>>,
+    hittest_thread: Mutex<Option<JoinHandle<()>>>,
+}
+
+impl RuntimeHandles {
+    fn stop_background_workers(&self, state: &SharedState) {
+        state.request_shutdown();
+        if let Ok(mut guard) = self.click_manager.lock() {
+            if let Some(mut mgr) = guard.take() {
+                mgr.stop();
+            }
+        }
+        if let Ok(mut guard) = self.hittest_thread.lock() {
+            if let Some(handle) = guard.take() {
+                let _ = handle.join();
+            }
+        }
+    }
+}
+
+#[tauri::command]
+fn set_hit_regions(rects: Vec<Rect>, state: State<'_, Arc<SharedState>>) {
+    state.set_hit_regions(rects);
+}
+
+#[tauri::command]
+fn sync_settings(
+    roam_enabled: bool,
+    summon_mode: SummonMode,
+    scale: f64,
+    state: State<'_, Arc<SharedState>>,
+    tray_handles: State<'_, TrayHandles>,
+) {
+    state.set_roam_enabled(roam_enabled);
+    state.set_summon_mode(summon_mode);
+    state.set_scale(scale);
+    tray_handles.sync(roam_enabled, summon_mode);
+}
+
+#[tauri::command]
+fn get_platform_capabilities(handles: State<'_, RuntimeHandles>) -> PlatformCapabilities {
+    let global_click = handles
+        .click_manager
+        .lock()
+        .ok()
+        .and_then(|g| g.as_ref().map(GlobalClickManager::is_active))
+        .unwrap_or(false);
+
+    PlatformCapabilities {
+        exit: true,
+        modifier_summon: global_click,
+        global_click,
+    }
+}
+
+#[tauri::command]
+fn show_overlay(app: AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.set_always_on_top(true);
+    }
+}
+
+/// Immediate quit invoked by the frontend after it has already persisted preferences.
+#[tauri::command]
+fn quit(
+    app: AppHandle,
+    state: State<'_, Arc<SharedState>>,
+    handles: State<'_, RuntimeHandles>,
+) {
+    let _ = state.begin_quit();
+    handles.stop_background_workers(&state);
+    app.exit(0);
+}
+
+/// Frontend acknowledgement that preferences have been saved following a tray-initiated quit.
+#[tauri::command]
+fn confirm_quit(
+    app: AppHandle,
+    state: State<'_, Arc<SharedState>>,
+    handles: State<'_, RuntimeHandles>,
+) {
+    handles.stop_background_workers(&state);
+    app.exit(0);
+}
+
+/// Stops native input hooks, asks the frontend to flush preferences, and exits cleanly.
+pub fn request_graceful_quit(app: &AppHandle) {
+    let state = app.state::<Arc<SharedState>>();
+    if !state.begin_quit() {
+        return;
+    }
+
+    let handles = app.state::<RuntimeHandles>();
+    handles.stop_background_workers(&state);
+
+    let _ = app.emit("before-quit", ());
+
+    // Fallback watchdog ensures the process always exits even if WebView fails to reply.
+    let app_clone = app.clone();
+    thread::spawn(move || {
+        thread::sleep(Duration::from_millis(500));
+        app_clone.exit(0);
+    });
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let shared_state = Arc::new(SharedState::default());
+
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            let _ = app.emit("open-menu", ());
+        }))
+        .plugin(tauri_plugin_store::Builder::new().build())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .manage(Arc::clone(&shared_state))
+        .invoke_handler(tauri::generate_handler![
+            set_hit_regions,
+            sync_settings,
+            get_platform_capabilities,
+            show_overlay,
+            quit,
+            confirm_quit
+        ])
+        .setup(move |app| {
+            let handle = app.handle().clone();
+
+            overlay::setup_fullscreen_overlay(&handle, &shared_state);
+
+            let tray_handles = tray::setup_tray(&handle, Arc::clone(&shared_state))?;
+            app.manage(tray_handles);
+
+            let click_manager = GlobalClickManager::start(handle.clone(), Arc::clone(&shared_state));
+            let hittest_thread = hittest::start_hittest_thread(handle.clone(), Arc::clone(&shared_state));
+
+            app.manage(RuntimeHandles {
+                click_manager: Mutex::new(Some(click_manager)),
+                hittest_thread: Mutex::new(Some(hittest_thread)),
+            });
+
+            shortcut::setup_global_shortcut(&handle, Arc::clone(&shared_state));
+
+            Ok(())
+        })
+        .on_window_event(|window, event| match event {
+            WindowEvent::ScaleFactorChanged { .. } if window.label() == "main" => {
+                if let Some(webview) = window.app_handle().get_webview_window("main") {
+                    let state = window.app_handle().state::<Arc<SharedState>>();
+                    overlay::refresh_overlay_geometry(&webview, &state);
+                }
+            }
+            WindowEvent::Destroyed if window.label() == "main" => {
+                let state = window.app_handle().state::<Arc<SharedState>>();
+                let handles = window.app_handle().state::<RuntimeHandles>();
+                handles.stop_background_workers(&state);
+            }
+            _ => {}
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running TablePet desktop application");
+}
