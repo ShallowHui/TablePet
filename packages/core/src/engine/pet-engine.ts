@@ -444,7 +444,9 @@ export class PetEngine implements TablePetHandle {
       if (this.destroyed) return;
       this.rafId = requestAnimationFrame(tick);
 
-      if (typeof document !== 'undefined' && document.hidden) {
+      // Bug fix: on desktop overlays, WebView2 occlusion heuristics may falsely report
+      // document.hidden = true for a transparent click-through window; only pause hidden browser tabs.
+      if (typeof document !== 'undefined' && document.hidden && this.adapter.kind !== 'desktop') {
         return;
       }
 

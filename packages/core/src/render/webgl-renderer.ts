@@ -236,6 +236,8 @@ export class WebGLPetRenderer implements PetRenderer {
   private readonly onContextRestored = (): void => {
     this.contextLost = false;
     this.initGpuResources();
+    // Bug fix: explicitly re-apply WebGL viewport after GPU context recovery so rendering matches DPR.
+    this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
   };
 
   constructor(
