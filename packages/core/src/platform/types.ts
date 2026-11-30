@@ -52,6 +52,10 @@ export interface PlatformAdapter {
   setHitRegions(rects: Rect[]): void;
   /** Tray / menu-bar request to open the settings card */
   onOpenMenuRequest?(cb: () => void): () => void;
+  /** Global shortcut summon (always summons pet to cursor regardless of blank-click mode) */
+  onSummonShortcut?(cb: (pos: { x: number; y: number }) => void): () => void;
+  /** Optional host notification when a click occurs outside hit regions (used to dismiss open menus on desktop) */
+  onOutsideClick?(cb: () => void): () => void;
   /** Optional external settings sync (e.g. from desktop system tray) */
   onExternalSettingsChange?(cb: (patch: Partial<TablePetStoreData>) => void): () => void;
   /** Optional callback to sync settings back to host (e.g. desktop tray checkmarks) */

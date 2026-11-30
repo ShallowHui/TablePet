@@ -54,6 +54,9 @@ export interface TablePetHandle {
   resetPosition(): void;
   resetSettings(): void;
   openMenu(x?: number, y?: number): void;
+  closeMenu(): void;
+  summonTo(x: number, y: number, mode?: 'walk' | 'run'): void;
+  flushSave(): Promise<void>;
   getSnapshot(): PetDebugSnapshot;
   destroy(): void;
 }
@@ -258,6 +261,7 @@ export class PetEngine implements TablePetHandle {
     );
 
     this.bindEvents();
+    this.adapter.notifySettingsChanged?.(this.storeData);
     this.handleResize();
     this.startLoop();
   }
@@ -347,6 +351,23 @@ export class PetEngine implements TablePetHandle {
       this.cleanups.push(
         this.adapter.onOpenMenuRequest(() => {
           this.openMenu();
+        }),
+      );
+    }
+
+    if (this.adapter.onSummonShortcut) {
+      this.cleanups.push(
+        this.adapter.onSummonShortcut(({ x, y }) => {
+          this.menu.close();
+          this.fsm.summonTo(x, y, 'double');
+        }),
+      );
+    }
+
+    if (this.adapter.onOutsideClick) {
+      this.cleanups.push(
+        this.adapter.onOutsideClick(() => {
+          this.menu.close();
         }),
       );
     }
@@ -566,6 +587,22 @@ export class PetEngine implements TablePetHandle {
       this.viewportW,
       this.viewportH,
     );
+  }
+
+  closeMenu(): void {
+    this.menu.close();
+  }
+
+  summonTo(x: number, y: number, mode: 'walk' | 'run' = 'walk'): void {
+    this.fsm.summonTo(x, y, mode === 'run' ? 'double' : 'single');
+  }
+
+  async flushSave(): Promise<void> {
+    if (this.saveTimer) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+    }
+    await this.persistNow();
   }
 
   getSnapshot(): PetDebugSnapshot {

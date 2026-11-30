@@ -35,6 +35,9 @@ function createFakeHandle(): TablePetHandle & {
     resetPosition: vi.fn(),
     resetSettings: vi.fn(),
     openMenu: vi.fn(),
+    closeMenu: vi.fn(),
+    summonTo: vi.fn(),
+    flushSave: vi.fn(async () => {}),
     getSnapshot: vi.fn(() => ({
       state: 'Idle' as const,
       view: 'front' as const,
