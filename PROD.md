@@ -156,8 +156,8 @@ flowchart TD
    - 启动时创建覆盖当前显示器**工作区（不含系统任务栏区域）**的无边框、全透明、始终置顶、不在任务栏/Dock 占位的画布窗口（并采用非激活显示，既防止点击任务栏误触发桌宠召唤，也避免触发 Windows 自动勿扰模式），默认调用 `window.set_ignore_cursor_events(true)` 开启系统级穿透；
    - Rust 侧低开销追踪系统鼠标坐标 `(cursorX, cursorY)`，与前端同步的桌宠包围盒（及已展开菜单区域）实时比对：仅当光标进入角色/菜单热区时切换为 `false` 捕获悬停、点击、摸头与拖拽，移出热区立即恢复穿透。相比“高频移动小悬浮窗”方案，全屏画布方案在 120Hz+ 屏幕上漫游丝滑无抖动，且爱心/`Zzz`粒子绝不会被窗口边界裁切。
 2. **跨平台全局输入与 macOS 权限优雅降级**：
-   - **Windows**：直接通过轻量系统 API 获取全局光标位置与鼠标点击事件，开箱即用，无任何系统权限弹窗；
-   - **macOS**：读取全局鼠标移动坐标与动态穿透无需特殊权限即可直接运行，窗口附加 `Stationary` 行为确保触发「点按墙纸以显示桌面」或调度中心时桌宠不会被推离屏幕；仅“监听用户在其他 App 窗口上的鼠标左键点击以召唤桌宠”受 macOS 隐私沙盒限制需在对应系统设置页授权（macOS 27+ 为「系统设置 → 隐私与安全 → 设备控制和数据访问」，旧版为「系统设置 → 隐私与安全性 → 辅助功能」）。若用户未开启该权限，软件**绝不报错崩溃或强制弹窗阻断**，自动平滑降级为「自主漫游 + 桌宠本体全部交互」（不注册快捷键召唤），仅当用户在菜单中主动打开“全局点击跟随”或“Option+点击”时才按当前系统版本给出完整路径的友好权限指引；若检测到系统已开启「点按墙纸以显示桌面」且用户选中“点击跟随”，则在菜单中温和提示可改用 `Option+点击` 以避免触发隐藏窗口。
+   - **Windows**：通过轻量低级鼠标钩子（`WH_MOUSE_LL`）获取全局光标位置与左键点击事件，开箱即用、无系统权限弹窗，支持「全局点击跟随 / `Alt + 点击` / 关闭」与全局快捷键 `Ctrl+Alt+P` 一键召唤到光标旁；安装目录 `data/` 存放配置与 WebView2 缓存，NSIS 卸载勾选「删除应用数据」时同步清理；
+   - **macOS**：读取全局鼠标移动坐标与动态穿透无需特殊权限即可直接运行，窗口附加 `Stationary` 行为确保触发「点按墙纸以显示桌面」或调度中心时桌宠不会被推离屏幕；仅“监听用户在其他 App 窗口上的鼠标左键点击以召唤桌宠”受 macOS 隐私沙盒限制需在对应系统设置页授权（macOS 27+ 为「系统设置 → 隐私与安全 → 设备控制和数据访问」，旧版为「系统设置 → 隐私与安全性 → 辅助功能」）。若用户未开启该权限，软件**绝不报错崩溃或强制弹窗阻断**，自动平滑降级为「自主漫游 + 桌宠本体全部交互」（不注册快捷键召唤），仅当用户在菜单中主动打开“全局点击跟随”或“Option+点击”时才按当前系统版本给出完整路径的友好权限指引；若运行时撤销权限，通过监听 `com.apple.accessibility.api` 与短周期巡检立即安全摘除 `CGEventTap` 防止桌面输入卡死，重授权后自动恢复；若检测到系统已开启「点按墙纸以显示桌面」且用户选中“点击跟随”，则在菜单中温和提示可改用 `Option+点击` 以避免触发隐藏窗口。
 
 ---
 
@@ -166,34 +166,55 @@ flowchart TD
 ```text
 TablePet/
 ├── deepseek.png                  # 角色三视图与表情设定原画资产
+├── README.md                     # 项目使用说明、挂件嵌入指南与桌面端构建文档
 ├── GEMINI.md                     # 仓库编码、质量与 Git 开发规范
 ├── PROD.md                       # 项目产品需求与技术架构说明文档
+├── PLAN.md                       # 分阶段实施计划与进度 TODO 记录
 ├── pnpm-workspace.yaml           # Monorepo 工作区配置
 ├── package.json                  # 根工程脚本与公共开发依赖
+├── tsconfig.base.json            # 公共 TypeScript 编译基础配置
+├── vitest.workspace.ts           # Monorepo 统一单元测试入口
+├── .github/
+│   └── workflows/                # 双端 CI 检查（ci.yml）与安装包发布（release.yml）
 ├── scripts/
-│   └── extract-assets/           # 离线图像处理：去白边、侧视5层切分、修补与表情贴片导出
+│   └── extract-assets/           # 离线图像处理：去白边、侧视5层切分、AI 补全合成与表情导出
+│       ├── src/                  # 管线步骤实现、区域配置与预览服务
+│       ├── sources/side/         # 已验收的侧视 5 层 AI 补全源图与 manifest.json
+│       ├── preview/              # 分层动画人工验收预览页
+│       └── test/                 # 合成小图质量单元测试
 ├── packages/
 │   └── core/                     # @tablepet/core 零依赖纯 TS 核心包
+│       ├── assets/               # 最终产出的 atlas.webp、atlas.json 与 rig.json
+│       ├── scripts/              # ESM + IIFE 挂件双目标库模式构建脚本
 │       ├── src/
-│       │   ├── assets/           # 切片图集加载与纹理管理
-│       │   ├── render/           # WebGL2 蒙皮网格、侧视多图层合成与面部表情贴片渲染
-│       │   ├── rig/              # 正/侧/背三视图骨骼拓扑与 C1 smoothstep 权重定义
-│       │   ├── behavior/         # FSM 自主行为状态机与安全距离寻路逻辑
-│       │   ├── physics/          # 帧率无关弹簧物理与拖拽单摆模型
-│       │   ├── ui/               # Shadow DOM 极简右键菜单与陪伴时长格式化
-│       │   ├── platform/         # PlatformAdapter 接口与浏览器默认实现
+│       │   ├── math/             # 2D 向量、仿射矩阵、smoothstep 与指数平滑 damp
+│       │   ├── assets/           # 切片图集加载、纹理管理与低分辨率 Alpha 命中掩码
+│       │   ├── rig/              # 正/侧/背三视图骨骼拓扑、网格生成与 C1 smoothstep 权重
+│       │   ├── anim/             # 程序化动画（呼吸、步态、跑步、摆尾、耳鳍、眨眼与 walkBlend）
+│       │   ├── render/           # WebGL 蒙皮渲染器、Canvas2D 降级、表情贴片、粒子与阴影
+│       │   ├── physics/          # 帧率无关二阶阻尼弹簧挤压与拖拽单摆模型
+│       │   ├── behavior/         # FSM 自主行为状态机、旁侧安全距离寻路与单/双击分类
+│       │   ├── interaction/      # 像素级命中测试与戳/摸头/拖拽/视线交互路由
+│       │   ├── ui/               # Shadow DOM 液态玻璃右键菜单与陪伴时长格式化
+│       │   ├── platform/         # PlatformAdapter / StorageAdapter 接口、浏览器实现与数据迁移
+│       │   ├── engine/           # PetEngine 主循环、生命周期与纯内存 SessionTimer
+│       │   ├── index.ts          # ESM 公共 API 导出入口
 │       │   └── widget.ts         # <table-pet> Web Component 独立挂件打包入口
+│       ├── test/                 # 物理、骨骼、行为、渲染、挂件与存储单元测试
 │       └── package.json
 └── apps/
     ├── web/                      # 独立在线网页体验版 (Vite)
     │   ├── index.html
     │   └── src/
     └── desktop/                  # Windows & macOS 桌面客户端 (Tauri v2)
-        ├── src/                  # 桌面端 PlatformAdapter 实现（IPC 同步热区、托盘与存储）
+        ├── src/                  # 桌面端 TauriAdapter 实现（IPC 热区同步、托盘与存储）
+        ├── test/                 # 桌面端适配器单元测试
         └── src-tauri/            # Rust 宿主层：透明置顶穿透窗、全局点击监听、托盘与本地存储
             ├── Cargo.toml
             ├── tauri.conf.json
-            └── src/
+            ├── capabilities/     # 最小权限声明（default.json）
+            ├── nsis/             # Windows NSIS 卸载清理安装目录 data/ 钩子
+            └── src/              # overlay / hittest / input(windows,macos) / permissions / tray / shortcut / storage / state
 ```
 
 ---

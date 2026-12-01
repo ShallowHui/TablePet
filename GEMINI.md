@@ -5,12 +5,16 @@
 ## 常用命令
 
 - 安装依赖：`pnpm install`
+- 本地开发（Web 体验页）：`pnpm dev`
+- 全量构建：`pnpm build`
+- 按子包构建：`pnpm --filter @tablepet/core build`、`pnpm --filter web build`、`pnpm --filter desktop build`
 - 代码检查：`pnpm lint`
 - 格式检查 / 格式化：`pnpm format:check` / `pnpm format`
 - 类型检查：`pnpm typecheck`
-- 运行测试：`pnpm test`
-- 资产管线：`pnpm assets`（Phase 1 接入后生效）
-- 本地开发 / 全量构建：`pnpm dev` / `pnpm build`（各子包建立后生效）
+- 运行单元测试：`pnpm test`
+- 资产管线与分层预览：`pnpm assets` / `pnpm --filter extract-assets preview`
+- 桌面端开发 / 打包：`pnpm --filter desktop tauri:dev` / `pnpm --filter desktop tauri:build`
+- 桌面端 Rust 检查与测试（在 `apps/desktop/src-tauri` 目录）：`cargo check --all-targets`、`cargo clippy --all-targets -- -D warnings`、`cargo test`
 
 ## 编码原则
 
