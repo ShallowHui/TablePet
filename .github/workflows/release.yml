@@ -74,7 +74,7 @@ jobs:
           releaseBody: |
             DeepSeek「大肥鱼」跨端互动桌宠桌面端安装包：
             - **Windows (x64)**：NSIS 安装向导（`.exe`）
-            - **macOS (Apple Silicon / Intel)**：独立 `.dmg` 安装包（未公证时首次打开请右键 → 打开）
+            - **macOS (Apple Silicon / Intel)**：独立 `.dmg` 安装包（未公证，如首次打开提示“已损坏”或“无法验证开发者”，拖入应用程序后执行 `xattr -cr /Applications/TablePet.app` 即可正常打开）
           releaseDraft: true
           prerelease: false
 
