@@ -1,4 +1,12 @@
+<div align="center">
+  <img src="./apps/desktop/src-tauri/icons/128x128@2x.png" alt="TablePet 大肥鱼" width="128" height="128" />
+
 # TablePet — DeepSeek「大肥鱼」跨端互动桌宠
+
+[![CI](https://github.com/ShallowHui/TablePet/actions/workflows/ci.yml/badge.svg)](https://github.com/ShallowHui/TablePet/actions/workflows/ci.yml)
+[![Release Desktop](https://github.com/ShallowHui/TablePet/actions/workflows/release.yml/badge.svg)](https://github.com/ShallowHui/TablePet/actions/workflows/release.yml)
+
+</div>
 
 一款支持 **Web 独立体验页**、**`<table-pet>` 可嵌入网页挂件**、**Windows** 与 **macOS** 桌面端的轻量级自主行为互动桌宠。角色视觉基于仓库原画 [deepseek.png](./deepseek.png) 1:1 还原 DeepSeek「大肥鱼」（Q 版女仆装鲸鱼娘），专注纯粹轻陪伴、丝滑 2D 骨骼物理互动与零打扰体验。
 
