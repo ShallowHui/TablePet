@@ -362,15 +362,6 @@ export class PetEngine implements TablePetHandle {
       );
     }
 
-    if (this.adapter.onSummonShortcut) {
-      this.cleanups.push(
-        this.adapter.onSummonShortcut(({ x, y }) => {
-          this.menu.close();
-          this.fsm.summonTo(x, y, 'double');
-        }),
-      );
-    }
-
     if (this.adapter.onOutsideClick) {
       this.cleanups.push(
         this.adapter.onOutsideClick(() => {

@@ -21,7 +21,6 @@ function createMockBridge() {
           globalClick: true,
           accessibilityPermissionRequired: false,
           modifierKeyLabel: 'Alt',
-          summonShortcutLabel: 'Ctrl+Alt+P',
         } as T;
       }
       if (cmd === 'recheck_accessibility_permission') {
@@ -31,7 +30,6 @@ function createMockBridge() {
           globalClick: true,
           accessibilityPermissionRequired: false,
           modifierKeyLabel: 'Option',
-          summonShortcutLabel: '⌘⌥P',
         } as T;
       }
       if (cmd === 'load_preferences') {
@@ -117,12 +115,10 @@ describe('TauriPlatformAdapter', () => {
       globalClick: true,
       accessibilityPermissionRequired: false,
       modifierKeyLabel: 'Alt',
-      summonShortcutLabel: 'Ctrl+Alt+P',
     });
 
     const blankSpy = vi.fn();
     const cursorSpy = vi.fn();
-    const shortcutSpy = vi.fn();
     const outsideSpy = vi.fn();
     const settingsSpy = vi.fn();
     const menuSpy = vi.fn();
@@ -131,7 +127,6 @@ describe('TauriPlatformAdapter', () => {
 
     adapter.onBlankClick(blankSpy);
     adapter.onCursorMove(cursorSpy);
-    adapter.onSummonShortcut(shortcutSpy);
     adapter.onOutsideClick(outsideSpy);
     adapter.onExternalSettingsChange(settingsSpy);
     adapter.onOpenMenuRequest(menuSpy);
@@ -140,7 +135,6 @@ describe('TauriPlatformAdapter', () => {
 
     emit('global-click', { x: 100, y: 200, t: 1234, modifier: true });
     emit('cursor-move', { x: 50, y: 60 });
-    emit('summon-shortcut', { x: 300, y: 400 });
     emit('outside-click');
     emit('settings-changed', { roamEnabled: false });
     emit('open-menu');
@@ -148,7 +142,6 @@ describe('TauriPlatformAdapter', () => {
 
     expect(blankSpy).toHaveBeenCalledWith({ x: 100, y: 200, t: 1234, modifier: true });
     expect(cursorSpy).toHaveBeenCalledWith(50, 60);
-    expect(shortcutSpy).toHaveBeenCalledWith({ x: 300, y: 400 });
     expect(outsideSpy).toHaveBeenCalledTimes(1);
     expect(settingsSpy).toHaveBeenCalledWith({ roamEnabled: false });
     expect(menuSpy).toHaveBeenCalledTimes(1);

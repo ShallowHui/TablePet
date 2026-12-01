@@ -72,7 +72,7 @@
 - [x] `hittest.rs`：光标轮询 + 动态穿透 + 视线坐标推送
 - [x] `TauriAdapter`（store、事件、热区上报、召唤与退出）
 - [x] `input/windows.rs`：低级鼠标钩子（`WH_MOUSE_LL`）+ 召唤模式过滤
-- [x] `tray.rs`、`shortcut.rs`（`Ctrl+Alt+P`）、干净退出流程
+- [x] `tray.rs`、干净退出流程（原 `shortcut.rs` 全局快捷键召唤已按需求移除）
 - [x] Rust 单测 + `cargo clippy -- -D warnings`
 - [x] Windows 本地开发预览与可执行文件构建（`x64` NSIS `.exe` 安装向导可通过 `pnpm --filter desktop tauri:build` 生成）
 - [x] ⏸ 用户验收 Phase 4a（Windows 桌面端）
@@ -387,21 +387,20 @@ scripts/extract-assets/
 先聚焦本机可直接编译、运行与实测的 **Windows 桌面端**，预留平台抽象层（`input/mod.rs`、`cfg(target_os)`）供 Phase 4b 接入 macOS：
 
 #### [NEW] `apps/desktop/src/`（前端）
-- `TauriAdapter`：存储通过 Rust `tauri-plugin-store` 命令优先写入 `<安装目录>/data/tablepet.json`（WebView2 缓存亦存放于 `<安装目录>/data/webview2`，避免占用 C 盘用户目录；若安装目录只读则自动回退系统 `app_local_data_dir`）；订阅 Rust 事件 `cursor-move / global-click / summon-shortcut / open-menu / settings-changed`；`setHitRegions` → `invoke('set_hit_regions')`；`exit` → `invoke('quit')`。
+- `TauriAdapter`：存储通过 Rust `tauri-plugin-store` 命令优先写入 `<安装目录>/data/tablepet.json`（WebView2 缓存亦存放于 `<安装目录>/data/webview2`，避免占用 C 盘用户目录；若安装目录只读则自动回退系统 `app_local_data_dir`）；订阅 Rust 事件 `cursor-move / global-click / open-menu / settings-changed`；`setHitRegions` → `invoke('set_hit_regions')`；`exit` → `invoke('quit')`。
 
 #### [NEW] `apps/desktop/src-tauri/`（Windows 核心与跨端抽象）
 
 | 文件 | 职责 |
 | :--- | :--- |
 | `tauri.conf.json` | 窗口 `transparent / decorations:false / alwaysOnTop / skipTaskbar / resizable:false / shadow:false / visible:false`（首帧渲染后再显示）；**不含** autostart 插件 |
-| `capabilities/default.json` | 最小权限：store、global-shortcut、自定义命令 |
-| `src/lib.rs` | Builder：插件 `store`、`global-shortcut`、`single-instance`；注册命令、托盘与干净退出流程（停钩子 → 通知保存偏好 → `app.exit(0)`） |
+| `capabilities/default.json` | 最小权限：core、event、自定义命令 |
+| `src/lib.rs` | Builder：插件 `store`、`single-instance`；注册命令、托盘与干净退出流程（停钩子 → 通知保存偏好 → `app.exit(0)`） |
 | `src/overlay.rs` | 按光标所在显示器工作区铺满窗口（D3，不含任务栏区域，非激活显示防勿扰）、处理 DPI 与显示器变更 |
 | `src/hittest.rs` | 保存前端上报的热区矩形；60Hz 线程轮询 `app.cursor_position()`，进入/离开热区时调用 `set_ignore_cursor_events(false/true)`（仅状态变化时调用）；光标靠近时向前端推送 `cursor-move` 供视线跟随 |
 | `src/input/mod.rs` | `GlobalClickSource` 平台抽象；按召唤模式过滤（全局 / 修饰键 `Alt` / 关闭），点击落在热区内时忽略（交给 WebView） |
 | `src/input/windows.rs` | `WH_MOUSE_LL` 低级鼠标钩子（`windows` crate），专用线程消息循环，`GetAsyncKeyState` 判断修饰键 |
 | `src/tray.rs` | 系统托盘菜单：打开设置、自由漫游（勾选）、召唤模式子菜单、退出；与前端设置双向同步 |
-| `src/shortcut.rs` | 全局快捷键召唤（Windows 默认 `Ctrl+Alt+P`），召唤到当前光标旁 |
 
 **Rust 单测**：热区命中与滞回、物理像素↔逻辑像素坐标换算、召唤模式过滤逻辑；`cargo clippy -- -D warnings`。
 
@@ -422,7 +421,7 @@ scripts/extract-assets/
 | `src/overlay.rs`（macOS 分支） | `ActivationPolicy::Accessory`（不在 Dock 显示）+ 全部桌面空间可见 |
 | `src/input/macos.rs` | 先 `AXIsProcessTrusted()` 检查；已授权 → `CGEventTap`（`kCGEventTapOptionDefault`）仅监听左键；未授权 → 不启动、上报 `globalClick=false`，自动降级为自主漫游 + 本体交互 |
 | `src/permissions.rs` | 仅当用户主动开启「全局点击跟随」或「Option+点击」且未授权时，前端菜单显示包含完整「系统设置 → 隐私与安全性 → 辅助功能」路径的友好指引，并支持一键打开系统设置与重新检测 |
-| `src/shortcut.rs` / `src/tray.rs` | macOS 不注册快捷键召唤，适配顶部状态栏（Menu Bar）图标菜单与 `Option+点击` 文案 |
+| `src/tray.rs` | 适配顶部状态栏（Menu Bar）图标菜单与 `Option+点击` 文案 |
 | `.github/workflows/ci.yml` | PR 上运行 `lint / typecheck / test / build`（Node）与 `cargo check / clippy / test`（Windows + macOS） |
 | `.github/workflows/release.yml` | `tauri-apps/tauri-action` 矩阵构建 `windows-latest`（`x64` NSIS `.exe`）与 `macos-latest`（Apple Silicon `aarch64` `.dmg` + Intel `x86_64` `.dmg` 两个独立包），打 tag 时上传 Release |
 

@@ -46,8 +46,6 @@ export interface PlatformCapabilities {
   clickWallpaperRevealsDesktop?: boolean;
   /** Optional display label for modifier key ('Option' on macOS, 'Alt' on Windows/Web) */
   modifierKeyLabel?: string;
-  /** Optional display label for global summon shortcut ('Ctrl+Alt+P' on Windows) */
-  summonShortcutLabel?: string;
 }
 
 export interface PlatformAdapter {
@@ -62,8 +60,6 @@ export interface PlatformAdapter {
   setHitRegions(rects: Rect[]): void;
   /** Tray / menu-bar request to open the settings card */
   onOpenMenuRequest?(cb: () => void): () => void;
-  /** Global shortcut summon (always summons pet to cursor regardless of blank-click mode) */
-  onSummonShortcut?(cb: (pos: { x: number; y: number }) => void): () => void;
   /** Optional host notification when a click occurs outside hit regions (used to dismiss open menus on desktop) */
   onOutsideClick?(cb: () => void): () => void;
   /** Optional external settings sync (e.g. from desktop system tray) */

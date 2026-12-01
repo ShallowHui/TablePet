@@ -2,7 +2,6 @@ mod hittest;
 mod input;
 mod overlay;
 mod permissions;
-mod shortcut;
 mod state;
 mod storage;
 mod tray;
@@ -120,7 +119,6 @@ pub fn build_platform_capabilities(global_click_active: bool) -> PlatformCapabil
         accessibility_settings_path: permissions::accessibility_settings_path(),
         click_wallpaper_reveals_desktop: permissions::is_click_wallpaper_reveals_desktop_enabled(),
         modifier_key_label,
-        summon_shortcut_label: shortcut::SUMMON_SHORTCUT_LABEL.to_string(),
     }
 }
 
@@ -284,7 +282,6 @@ pub fn run() {
             let _ = app.emit("open-menu", ());
         }))
         .plugin(tauri_plugin_store::Builder::new().build())
-        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(Arc::clone(&shared_state))
         .invoke_handler(tauri::generate_handler![
             set_hit_regions,
@@ -335,8 +332,6 @@ pub fn run() {
                 click_manager: Mutex::new(Some(click_manager)),
                 hittest_thread: Mutex::new(Some(hittest_thread)),
             });
-
-            shortcut::setup_global_shortcut(&handle, Arc::clone(&shared_state));
 
             Ok(())
         })

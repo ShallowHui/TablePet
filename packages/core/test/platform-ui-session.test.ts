@@ -134,7 +134,6 @@ describe('storage, session timer, formatting, menu, and interactions', () => {
         accessibilitySettingsPath: '系统设置 → 隐私与安全 → 设备控制和数据访问',
         clickWallpaperRevealsDesktop: true,
         modifierKeyLabel: 'Option',
-        summonShortcutLabel: '',
       },
       DEFAULT_STORE_DATA,
       {
@@ -151,7 +150,6 @@ describe('storage, session timer, formatting, menu, and interactions', () => {
           accessibilitySettingsPath: '系统设置 → 隐私与安全 → 设备控制和数据访问',
           clickWallpaperRevealsDesktop: true,
           modifierKeyLabel: 'Option',
-          summonShortcutLabel: '',
         }),
         onVisibilityChange: () => {},
       },

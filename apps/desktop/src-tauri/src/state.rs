@@ -32,7 +32,6 @@ pub struct PlatformCapabilities {
     pub accessibility_settings_path: String,
     pub click_wallpaper_reveals_desktop: bool,
     pub modifier_key_label: String,
-    pub summon_shortcut_label: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

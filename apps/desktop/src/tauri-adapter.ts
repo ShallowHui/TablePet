@@ -89,7 +89,6 @@ export class TauriPlatformAdapter implements PlatformAdapter {
   private readonly blankClickListeners = new Set<(e: GlobalClickPayload) => void>();
   private readonly cursorMoveListeners = new Set<(x: number, y: number) => void>();
   private readonly openMenuListeners = new Set<() => void>();
-  private readonly summonShortcutListeners = new Set<(pos: PointPayload) => void>();
   private readonly outsideClickListeners = new Set<() => void>();
   private readonly settingsListeners = new Set<(patch: Partial<TablePetStoreData>) => void>();
   private readonly capabilitiesListeners = new Set<(caps: PlatformCapabilities) => void>();
@@ -117,9 +116,6 @@ export class TauriPlatformAdapter implements PlatformAdapter {
       }),
       this.bridge.listen<PointPayload>('cursor-move', (payload) => {
         for (const cb of this.cursorMoveListeners) cb(payload.x, payload.y);
-      }),
-      this.bridge.listen<PointPayload>('summon-shortcut', (payload) => {
-        for (const cb of this.summonShortcutListeners) cb(payload);
       }),
       this.bridge.listen<void>('open-menu', () => {
         for (const cb of this.openMenuListeners) cb();
@@ -164,11 +160,6 @@ export class TauriPlatformAdapter implements PlatformAdapter {
   onOpenMenuRequest(cb: () => void): () => void {
     this.openMenuListeners.add(cb);
     return () => this.openMenuListeners.delete(cb);
-  }
-
-  onSummonShortcut(cb: (pos: PointPayload) => void): () => void {
-    this.summonShortcutListeners.add(cb);
-    return () => this.summonShortcutListeners.delete(cb);
   }
 
   onOutsideClick(cb: () => void): () => void {
@@ -257,7 +248,6 @@ export class TauriPlatformAdapter implements PlatformAdapter {
     this.blankClickListeners.clear();
     this.cursorMoveListeners.clear();
     this.openMenuListeners.clear();
-    this.summonShortcutListeners.clear();
     this.outsideClickListeners.clear();
     this.settingsListeners.clear();
     this.capabilitiesListeners.clear();
