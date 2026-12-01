@@ -27,9 +27,58 @@ fn pick_target_monitor(app: &AppHandle) -> Option<Monitor> {
     app.primary_monitor().ok().flatten()
 }
 
+#[cfg(target_os = "macos")]
+fn apply_macos_overlay_collection_behavior(window: &WebviewWindow) {
+    use objc2_app_kit::{NSWindow, NSWindowCollectionBehavior};
+
+    // Bug fix: set `Stationary` + `IgnoresCycle` + `FullScreenAuxiliary` alongside `CanJoinAllSpaces`
+    // and `setHidesOnDeactivate(false)` so macOS Show Desktop ("点按墙纸以显示桌面") and
+    // Mission Control never push the pet off-screen or flicker on deactivation.
+    let win_clone = window.clone();
+    let _ = window.run_on_main_thread(move || {
+        if let Ok(ns_win_ptr) = win_clone.ns_window() {
+            // SAFETY: `ns_window()` yields a valid AppKit `NSWindow` pointer on the main thread.
+            let ns_win: &NSWindow = unsafe { &*ns_win_ptr.cast() };
+            ns_win.setHidesOnDeactivate(false);
+            let behavior = ns_win.collectionBehavior()
+                | NSWindowCollectionBehavior::CanJoinAllSpaces
+                | NSWindowCollectionBehavior::Stationary
+                | NSWindowCollectionBehavior::IgnoresCycle
+                | NSWindowCollectionBehavior::FullScreenAuxiliary;
+            ns_win.setCollectionBehavior(behavior);
+        }
+    });
+}
+
+/// Configures OS-level app behavior for a background overlay (hides macOS Dock icon and
+/// prevents macOS App Nap from throttling animation timers during Space / Show Desktop transitions).
+pub fn configure_app_for_overlay(app: &mut tauri::App) {
+    #[cfg(target_os = "macos")]
+    {
+        use objc2_foundation::{NSActivityOptions, NSProcessInfo, NSString};
+
+        app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+
+        // Bug fix: Accessory apps on macOS can be throttled by App Nap during Show Desktop /
+        // deactivation transitions, causing brief animation stutters. Begin a UserInitiated
+        // activity that disables App Nap while still allowing idle system sleep.
+        let reason = NSString::from_str("TablePet smooth desktop overlay animation");
+        let activity = NSProcessInfo::processInfo().beginActivityWithOptions_reason(
+            NSActivityOptions::UserInitiatedAllowingIdleSystemSleep,
+            &reason,
+        );
+        // Keep the activity assertion alive for the entire process lifetime.
+        std::mem::forget(activity);
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = app;
+    }
+}
+
 /// Creates and configures the main window as a transparent click-through overlay over the monitor's
-/// work area (excluding taskbar/Dock) with WebView2 user data stored inside `webview_data_dir`
-/// (install-directory portable storage, avoiding C: drive user-profile bloat).
+/// work area (excluding taskbar/Dock). On Windows, stores WebView2 user data inside
+/// `webview_data_dir` (install-directory portable storage, avoiding C: drive user-profile bloat).
 pub fn create_overlay_window(
     app: &AppHandle,
     state: &SharedState,
@@ -38,7 +87,6 @@ pub fn create_overlay_window(
     #[allow(unused_mut)]
     let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
         .title("TablePet — DeepSeek 大肥鱼")
-        .data_directory(webview_data_dir.to_path_buf())
         .inner_size(1280.0, 720.0)
         .resizable(false)
         .decorations(false)
@@ -53,7 +101,24 @@ pub fn create_overlay_window(
     // click-through always-on-top overlay is never falsely marked occluded and suspended.
     #[cfg(target_os = "windows")]
     {
-        builder = builder.additional_browser_args("--disable-features=CalculateNativeWinOcclusion");
+        builder = builder
+            .data_directory(webview_data_dir.to_path_buf())
+            .additional_browser_args("--disable-features=CalculateNativeWinOcclusion");
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = webview_data_dir;
+    }
+
+    // Bug fix: enable `accept_first_mouse(true)` on macOS so clicking the pet or settings menu
+    // while another app is active immediately triggers interaction/buttons on the first click
+    // instead of being swallowed by AppKit just to focus the window.
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder
+            .accept_first_mouse(true)
+            .visible_on_all_workspaces(true);
     }
 
     let window = builder.build()?;
@@ -66,6 +131,12 @@ pub fn create_overlay_window(
     let _ = window.set_ignore_cursor_events(true);
     let _ = window.set_always_on_top(true);
     let _ = window.set_skip_taskbar(true);
+
+    #[cfg(target_os = "macos")]
+    {
+        let _ = window.set_visible_on_all_workspaces(true);
+        apply_macos_overlay_collection_behavior(&window);
+    }
 
     Ok(window)
 }
@@ -144,12 +215,25 @@ pub fn show_overlay_window(window: &WebviewWindow) {
     }
     let _ = window.show();
     let _ = window.set_always_on_top(true);
+    #[cfg(target_os = "macos")]
+    {
+        let _ = window.set_visible_on_all_workspaces(true);
+        apply_macos_overlay_collection_behavior(window);
+    }
 }
 
 /// Ensures the overlay window is visible and topmost (e.g. recovering after Win+D).
 pub fn ensure_overlay_visible(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         show_overlay_window(&window);
+    }
+}
+
+/// Brings the overlay window to focus so an open settings card receives immediate hover and Esc key events.
+pub fn focus_overlay_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        show_overlay_window(&window);
+        let _ = window.set_focus();
     }
 }
 

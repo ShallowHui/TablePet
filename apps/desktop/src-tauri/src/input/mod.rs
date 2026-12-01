@@ -1,19 +1,29 @@
 use crate::state::{
-    hit_test_with_hysteresis, is_physical_point_in_overlay, physical_to_logical,
-    should_emit_summon, SharedState,
+    hit_test_with_hysteresis, is_logical_point_in_overlay, is_physical_point_in_overlay,
+    physical_to_logical, screen_logical_to_overlay_logical, should_emit_summon, SharedState,
 };
 use serde::Serialize;
 use std::sync::{mpsc, Arc};
 use std::thread::{self, JoinHandle};
 use tauri::{AppHandle, Emitter};
 
+#[cfg(target_os = "macos")]
+mod macos;
 #[cfg(target_os = "windows")]
 mod windows;
 
+#[allow(dead_code)]
+#[derive(Debug, Clone, Copy)]
+pub enum ClickCoords {
+    /// Physical screen pixels relative to primary monitor top-left (Windows `WH_MOUSE_LL`).
+    Physical { x: f64, y: f64 },
+    /// Global display logical points relative to primary monitor top-left (macOS `CGEventGetLocation`).
+    Logical { x: f64, y: f64 },
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct RawClickEvent {
-    pub phys_x: i32,
-    pub phys_y: i32,
+    pub coords: ClickCoords,
     pub alt_pressed: bool,
     pub timestamp_ms: u64,
 }
@@ -54,6 +64,23 @@ impl GlobalClickManager {
         self.source.is_some()
     }
 
+    /// Attempts to start the platform global click source if it was previously inactive
+    /// (for example, after the user grants macOS Accessibility permission at runtime).
+    pub fn try_activate(&mut self, app: AppHandle, state: Arc<SharedState>) -> bool {
+        if self.source.is_some() {
+            return true;
+        }
+        let (tx, rx) = mpsc::channel::<RawClickEvent>();
+        let source = start_platform_source(tx);
+        if source.is_some() {
+            self.source = source;
+            self.dispatcher = Some(spawn_click_dispatcher(app, state, rx));
+            true
+        } else {
+            false
+        }
+    }
+
     pub fn stop(&mut self) {
         if let Some(mut src) = self.source.take() {
             src.stop();
@@ -84,13 +111,21 @@ fn spawn_click_dispatcher(
                 }
 
                 let geom = state.overlay_geometry();
-                let px = f64::from(raw.phys_x);
-                let py = f64::from(raw.phys_y);
-                if !is_physical_point_in_overlay(px, py, &geom) {
-                    continue;
-                }
-
-                let (lx, ly) = physical_to_logical(px, py, &geom);
+                let (lx, ly) = match raw.coords {
+                    ClickCoords::Physical { x, y } => {
+                        if !is_physical_point_in_overlay(x, y, &geom) {
+                            continue;
+                        }
+                        physical_to_logical(x, y, &geom)
+                    }
+                    ClickCoords::Logical { x, y } => {
+                        let (lx, ly) = screen_logical_to_overlay_logical(x, y, &geom);
+                        if !is_logical_point_in_overlay(lx, ly, &geom) {
+                            continue;
+                        }
+                        (lx, ly)
+                    }
+                };
                 let rects = state.hit_regions();
                 let in_hit_region = hit_test_with_hysteresis(lx, ly, &rects, false, 0.0, 0.0);
 
@@ -125,8 +160,12 @@ fn start_platform_source(tx: mpsc::Sender<RawClickEvent>) -> Option<Box<dyn Glob
     windows::WindowsClickHook::start(tx).map(|h| Box::new(h) as Box<dyn GlobalClickSource>)
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
+fn start_platform_source(tx: mpsc::Sender<RawClickEvent>) -> Option<Box<dyn GlobalClickSource>> {
+    macos::MacOsClickTap::start(tx).map(|h| Box::new(h) as Box<dyn GlobalClickSource>)
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 fn start_platform_source(_tx: mpsc::Sender<RawClickEvent>) -> Option<Box<dyn GlobalClickSource>> {
-    // Phase 4b will wire macOS AXIsProcessTrusted + CGEventTap here.
     None
 }

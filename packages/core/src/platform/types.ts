@@ -38,6 +38,16 @@ export interface PlatformCapabilities {
   exit: boolean;
   modifierSummon: boolean;
   globalClick: boolean;
+  /** True on macOS when Accessibility permission is required to enable global click summon */
+  accessibilityPermissionRequired?: boolean;
+  /** Localized OS System Settings path for granting Accessibility / Device Control permission */
+  accessibilitySettingsPath?: string;
+  /** True on macOS when "Click wallpaper to reveal desktop" is active */
+  clickWallpaperRevealsDesktop?: boolean;
+  /** Optional display label for modifier key ('Option' on macOS, 'Alt' on Windows/Web) */
+  modifierKeyLabel?: string;
+  /** Optional display label for global summon shortcut ('Ctrl+Alt+P' on Windows) */
+  summonShortcutLabel?: string;
 }
 
 export interface PlatformAdapter {
@@ -60,5 +70,13 @@ export interface PlatformAdapter {
   onExternalSettingsChange?(cb: (patch: Partial<TablePetStoreData>) => void): () => void;
   /** Optional callback to sync settings back to host (e.g. desktop tray checkmarks) */
   notifySettingsChanged?(data: TablePetStoreData): void;
+  /** Optional host notification when platform capabilities update at runtime (e.g. macOS Accessibility granted) */
+  onCapabilitiesChange?(cb: (caps: PlatformCapabilities) => void): () => void;
+  /** Optional host notification when user picks click summon from tray/menu bar while unauthorized */
+  onAccessibilityPermissionNeeded?(cb: (requestedMode: SummonMode) => void): () => void;
+  /** Opens OS Accessibility privacy settings (macOS) */
+  openAccessibilitySettings?(): Promise<void>;
+  /** Re-checks OS Accessibility permission and activates global click hook if granted (macOS) */
+  recheckAccessibilityPermission?(): Promise<PlatformCapabilities>;
   exit?(): Promise<void>;
 }

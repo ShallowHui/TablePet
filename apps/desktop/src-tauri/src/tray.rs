@@ -21,6 +21,17 @@ struct SettingsPatchPayload {
     summon_mode: Option<SummonMode>,
 }
 
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AccessibilityNeededPayload {
+    requested_mode: SummonMode,
+}
+
+#[cfg(target_os = "macos")]
+const MODIFIER_SUMMON_MENU_LABEL: &str = "仅 Option + 点击召唤";
+#[cfg(not(target_os = "macos"))]
+const MODIFIER_SUMMON_MENU_LABEL: &str = "仅 Alt + 点击召唤";
+
 /// Holds checkable tray menu items so frontend setting updates stay in sync with tray checkmarks.
 pub struct TrayHandles {
     roam_item: CheckMenuItem<Wry>,
@@ -63,7 +74,7 @@ pub fn setup_tray(app: &AppHandle, state: Arc<SharedState>) -> tauri::Result<Tra
     let summon_modifier = CheckMenuItem::with_id(
         app,
         ID_SUMMON_MODIFIER,
-        "仅 Alt + 点击召唤",
+        MODIFIER_SUMMON_MENU_LABEL,
         true,
         mode == SummonMode::ModifierClick,
         None::<&str>,
@@ -106,10 +117,14 @@ pub fn setup_tray(app: &AppHandle, state: Arc<SharedState>) -> tauri::Result<Tra
         summon_disabled: summon_disabled.clone(),
     };
 
+    // macOS Menu Bar icons conventionally open their dropdown menu on left click;
+    // Windows opens the floating glass card on left click and tray menu on right click.
+    let show_menu_on_left = cfg!(target_os = "macos");
+
     let mut builder = TrayIconBuilder::with_id("tablepet-tray")
         .tooltip("TablePet — DeepSeek 大肥鱼")
         .menu(&menu)
-        .show_menu_on_left_click(false);
+        .show_menu_on_left_click(show_menu_on_left);
 
     if let Some(icon) = app.default_window_icon() {
         builder = builder.icon(icon.clone());
@@ -124,7 +139,7 @@ pub fn setup_tray(app: &AppHandle, state: Arc<SharedState>) -> tauri::Result<Tra
     builder
         .on_menu_event(move |app_handle, event| match event.id.as_ref() {
             ID_OPEN_MENU => {
-                crate::overlay::ensure_overlay_visible(app_handle);
+                crate::overlay::focus_overlay_window(app_handle);
                 let _ = app_handle.emit("open-menu", ());
             }
             ID_TOGGLE_ROAM => {
@@ -145,6 +160,26 @@ pub fn setup_tray(app: &AppHandle, state: Arc<SharedState>) -> tauri::Result<Tra
                     ID_SUMMON_MODIFIER => SummonMode::ModifierClick,
                     _ => SummonMode::Disabled,
                 };
+
+                if next_mode != SummonMode::Disabled {
+                    let caps = crate::try_activate_global_click(app_handle);
+                    if !caps.global_click && caps.accessibility_permission_required {
+                        let current_mode = state_for_menu.summon_mode();
+                        let _ = sg_clone.set_checked(current_mode == SummonMode::GlobalClick);
+                        let _ = sm_clone.set_checked(current_mode == SummonMode::ModifierClick);
+                        let _ = sd_clone.set_checked(current_mode == SummonMode::Disabled);
+                        crate::overlay::focus_overlay_window(app_handle);
+                        let _ = app_handle.emit(
+                            "accessibility-permission-needed",
+                            AccessibilityNeededPayload {
+                                requested_mode: next_mode,
+                            },
+                        );
+                        return;
+                    }
+                    let _ = app_handle.emit("capabilities-changed", &caps);
+                }
+
                 state_for_menu.set_summon_mode(next_mode);
                 let _ = sg_clone.set_checked(next_mode == SummonMode::GlobalClick);
                 let _ = sm_clone.set_checked(next_mode == SummonMode::ModifierClick);
@@ -162,16 +197,18 @@ pub fn setup_tray(app: &AppHandle, state: Arc<SharedState>) -> tauri::Result<Tra
             }
             _ => {}
         })
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                ..
-            } = event
-            {
-                let app_handle = tray.app_handle();
-                crate::overlay::ensure_overlay_visible(app_handle);
-                let _ = app_handle.emit("open-menu", ());
+        .on_tray_icon_event(move |tray, event| {
+            if !show_menu_on_left {
+                if let TrayIconEvent::Click {
+                    button: MouseButton::Left,
+                    button_state: MouseButtonState::Up,
+                    ..
+                } = event
+                {
+                    let app_handle = tray.app_handle();
+                    crate::overlay::ensure_overlay_visible(app_handle);
+                    let _ = app_handle.emit("open-menu", ());
+                }
             }
         })
         .build(app)?;

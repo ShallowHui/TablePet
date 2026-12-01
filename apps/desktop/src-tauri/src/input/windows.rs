@@ -1,4 +1,4 @@
-use super::{GlobalClickSource, RawClickEvent};
+use super::{ClickCoords, GlobalClickSource, RawClickEvent};
 use std::sync::{mpsc, Mutex, OnceLock};
 use std::thread::{self, JoinHandle};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -38,8 +38,10 @@ unsafe extern "system" fn low_level_mouse_proc(
         if let Ok(guard) = sender_slot().try_lock() {
             if let Some(tx) = guard.as_ref() {
                 let _ = tx.send(RawClickEvent {
-                    phys_x: info.pt.x,
-                    phys_y: info.pt.y,
+                    coords: ClickCoords::Physical {
+                        x: f64::from(info.pt.x),
+                        y: f64::from(info.pt.y),
+                    },
                     alt_pressed,
                     timestamp_ms: now_ms(),
                 });

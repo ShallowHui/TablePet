@@ -23,12 +23,14 @@ async function bootstrap(): Promise<void> {
   const snap = handle.getSnapshot();
   console.info(`[TablePet Desktop] Renderer backend: ${snap.backend.toUpperCase()}`);
 
-  // Reveal overlay window only after the first frame paints to avoid any blank flash
-  requestAnimationFrame(() => {
-    void adapter.showOverlay().catch((err: unknown) => {
-      console.warn('[TablePet Desktop] Failed to show overlay window:', err);
-    });
-  });
+  // Bug fix: do not gate `showOverlay()` behind `requestAnimationFrame`, because macOS WKWebView
+  // suspends rAF callbacks while the native window is hidden (`visible: false`), deadlocking launch.
+  // `mountTablePet` already paints the initial frame synchronously before resolving.
+  try {
+    await adapter.showOverlay();
+  } catch (err: unknown) {
+    console.warn('[TablePet Desktop] Failed to show overlay window:', err);
+  }
 
   // Tray-initiated quit asks frontend to flush preferences before process termination
   let quitting = false;

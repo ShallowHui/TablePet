@@ -30,11 +30,13 @@ fn ensure_writable_dir(dir: &Path) -> bool {
 /// Prefers `<install_dir>/data/` so both `tablepet.json` and WebView2 cache stay beside the
 /// executable instead of consuming C: drive user profile space. Falls back to `fallback_dir`
 /// when the installation directory is read-only (e.g. Program Files without elevation).
+/// On non-Windows platforms (macOS WKWebView), the `webview2` directory is not created on disk.
 pub fn resolve_data_paths(exe_dir: Option<&Path>, fallback_dir: &Path) -> DataPaths {
     if let Some(dir) = exe_dir {
         let portable_dir = dir.join("data");
         if ensure_writable_dir(&portable_dir) {
             let webview_dir = portable_dir.join("webview2");
+            #[cfg(target_os = "windows")]
             let _ = fs::create_dir_all(&webview_dir);
             return DataPaths {
                 store_file: portable_dir.join("tablepet.json"),
@@ -45,6 +47,7 @@ pub fn resolve_data_paths(exe_dir: Option<&Path>, fallback_dir: &Path) -> DataPa
 
     let _ = fs::create_dir_all(fallback_dir);
     let webview_dir = fallback_dir.join("webview2");
+    #[cfg(target_os = "windows")]
     let _ = fs::create_dir_all(&webview_dir);
     DataPaths {
         store_file: fallback_dir.join("tablepet.json"),
@@ -87,6 +90,8 @@ mod tests {
         let paths = resolve_data_paths(None, &fallback_dir);
         assert_eq!(paths.store_file, fallback_dir.join("tablepet.json"));
         assert_eq!(paths.webview_dir, fallback_dir.join("webview2"));
+        #[cfg(not(target_os = "windows"))]
+        assert!(!paths.webview_dir.exists());
 
         let _ = fs::remove_dir_all(&fallback_dir);
     }

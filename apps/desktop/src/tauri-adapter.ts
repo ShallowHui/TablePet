@@ -28,6 +28,10 @@ export interface SettingsPatchPayload {
   summonMode?: SummonMode;
 }
 
+export interface AccessibilityNeededPayload {
+  requestedMode?: SummonMode;
+}
+
 export interface TauriBridge {
   invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T>;
   listen<T>(event: string, handler: (payload: T) => void): Promise<UnlistenFn>;
@@ -88,6 +92,8 @@ export class TauriPlatformAdapter implements PlatformAdapter {
   private readonly summonShortcutListeners = new Set<(pos: PointPayload) => void>();
   private readonly outsideClickListeners = new Set<() => void>();
   private readonly settingsListeners = new Set<(patch: Partial<TablePetStoreData>) => void>();
+  private readonly capabilitiesListeners = new Set<(caps: PlatformCapabilities) => void>();
+  private readonly accessibilityNeededListeners = new Set<(mode: SummonMode) => void>();
   private readonly beforeQuitListeners = new Set<() => void>();
 
   constructor(opts?: { storage?: StorageAdapter; bridge?: TauriBridge }) {
@@ -124,6 +130,19 @@ export class TauriPlatformAdapter implements PlatformAdapter {
       this.bridge.listen<SettingsPatchPayload>('settings-changed', (payload) => {
         for (const cb of this.settingsListeners) cb(payload);
       }),
+      this.bridge.listen<PlatformCapabilities>('capabilities-changed', (payload) => {
+        if (payload && typeof payload.globalClick === 'boolean') {
+          this.capabilities = payload;
+          for (const cb of this.capabilitiesListeners) cb(payload);
+        }
+      }),
+      this.bridge.listen<AccessibilityNeededPayload>(
+        'accessibility-permission-needed',
+        (payload) => {
+          const mode = payload?.requestedMode ?? 'global_click';
+          for (const cb of this.accessibilityNeededListeners) cb(mode);
+        },
+      ),
       this.bridge.listen<void>('before-quit', () => {
         for (const cb of this.beforeQuitListeners) cb();
       }),
@@ -162,9 +181,42 @@ export class TauriPlatformAdapter implements PlatformAdapter {
     return () => this.settingsListeners.delete(cb);
   }
 
+  onCapabilitiesChange(cb: (caps: PlatformCapabilities) => void): () => void {
+    this.capabilitiesListeners.add(cb);
+    return () => this.capabilitiesListeners.delete(cb);
+  }
+
+  onAccessibilityPermissionNeeded(cb: (requestedMode: SummonMode) => void): () => void {
+    this.accessibilityNeededListeners.add(cb);
+    return () => this.accessibilityNeededListeners.delete(cb);
+  }
+
   onBeforeQuit(cb: () => void): () => void {
     this.beforeQuitListeners.add(cb);
     return () => this.beforeQuitListeners.delete(cb);
+  }
+
+  async openAccessibilitySettings(): Promise<void> {
+    try {
+      await this.bridge.invoke('open_accessibility_settings');
+    } catch (err) {
+      console.warn('[TablePet Desktop] Failed to open Accessibility settings:', err);
+    }
+  }
+
+  async recheckAccessibilityPermission(): Promise<PlatformCapabilities> {
+    try {
+      const caps = await this.bridge.invoke<PlatformCapabilities>(
+        'recheck_accessibility_permission',
+      );
+      if (caps && typeof caps.globalClick === 'boolean') {
+        this.capabilities = caps;
+        for (const cb of this.capabilitiesListeners) cb(caps);
+      }
+    } catch (err) {
+      console.warn('[TablePet Desktop] Failed to recheck Accessibility permission:', err);
+    }
+    return this.capabilities;
   }
 
   setHitRegions(rects: Rect[]): void {
@@ -208,6 +260,8 @@ export class TauriPlatformAdapter implements PlatformAdapter {
     this.summonShortcutListeners.clear();
     this.outsideClickListeners.clear();
     this.settingsListeners.clear();
+    this.capabilitiesListeners.clear();
+    this.accessibilityNeededListeners.clear();
     this.beforeQuitListeners.clear();
   }
 }

@@ -1,6 +1,7 @@
 mod hittest;
 mod input;
 mod overlay;
+mod permissions;
 mod shortcut;
 mod state;
 mod storage;
@@ -40,8 +41,35 @@ impl RuntimeHandles {
 }
 
 #[tauri::command]
-fn set_hit_regions(rects: Vec<Rect>, state: State<'_, Arc<SharedState>>) {
+fn set_hit_regions(
+    app: AppHandle,
+    rects: Vec<Rect>,
+    state: State<'_, Arc<SharedState>>,
+    handles: State<'_, RuntimeHandles>,
+) {
+    let was_menu_open = state.is_menu_open();
+    let now_menu_open = rects.len() > 1;
     state.set_hit_regions(rects);
+
+    // Bug fix: on macOS, focus the overlay immediately when the settings menu opens so hover
+    // states, buttons, sliders, and Esc dismissal work on the very first interaction.
+    // Also refresh dynamic OS capabilities (e.g. "Click wallpaper to reveal desktop") on menu open.
+    #[cfg(target_os = "macos")]
+    if !was_menu_open && now_menu_open {
+        overlay::focus_overlay_window(&app);
+        let global_click = handles
+            .click_manager
+            .lock()
+            .ok()
+            .and_then(|g| g.as_ref().map(GlobalClickManager::is_active))
+            .unwrap_or(false);
+        let caps = build_platform_capabilities(global_click);
+        let _ = app.emit("capabilities-changed", &caps);
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (app, was_menu_open, now_menu_open, handles);
+    }
 }
 
 #[tauri::command]
@@ -50,12 +78,63 @@ fn sync_settings(
     summon_mode: SummonMode,
     scale: f64,
     state: State<'_, Arc<SharedState>>,
+    handles: State<'_, RuntimeHandles>,
     tray_handles: State<'_, TrayHandles>,
 ) {
+    let global_click_active = handles
+        .click_manager
+        .lock()
+        .ok()
+        .and_then(|g| g.as_ref().map(GlobalClickManager::is_active))
+        .unwrap_or(false);
+    let effective_summon =
+        if !global_click_active && permissions::requires_accessibility_permission() {
+            SummonMode::Disabled
+        } else {
+            summon_mode
+        };
+
     state.set_roam_enabled(roam_enabled);
-    state.set_summon_mode(summon_mode);
+    state.set_summon_mode(effective_summon);
     state.set_scale(scale);
-    tray_handles.sync(roam_enabled, summon_mode);
+    tray_handles.sync(roam_enabled, effective_summon);
+}
+
+pub fn build_platform_capabilities(global_click_active: bool) -> PlatformCapabilities {
+    #[cfg(target_os = "macos")]
+    let modifier_key_label = "Option".to_string();
+    #[cfg(not(target_os = "macos"))]
+    let modifier_key_label = "Alt".to_string();
+
+    PlatformCapabilities {
+        exit: true,
+        modifier_summon: global_click_active,
+        global_click: global_click_active,
+        accessibility_permission_required: !global_click_active
+            && permissions::requires_accessibility_permission(),
+        accessibility_settings_path: permissions::accessibility_settings_path(),
+        click_wallpaper_reveals_desktop: permissions::is_click_wallpaper_reveals_desktop_enabled(),
+        modifier_key_label,
+        summon_shortcut_label: shortcut::SUMMON_SHORTCUT_LABEL.to_string(),
+    }
+}
+
+/// Checks OS Accessibility permission and activates the global click hook if newly granted.
+pub fn try_activate_global_click(app: &AppHandle) -> PlatformCapabilities {
+    let state = app.state::<Arc<SharedState>>();
+    let handles = app.state::<RuntimeHandles>();
+    let active = handles
+        .click_manager
+        .lock()
+        .ok()
+        .and_then(|mut guard| {
+            guard
+                .as_mut()
+                .map(|mgr| mgr.try_activate(app.clone(), Arc::clone(&state)))
+        })
+        .unwrap_or(false);
+
+    build_platform_capabilities(active)
 }
 
 #[tauri::command]
@@ -67,11 +146,19 @@ fn get_platform_capabilities(handles: State<'_, RuntimeHandles>) -> PlatformCapa
         .and_then(|g| g.as_ref().map(GlobalClickManager::is_active))
         .unwrap_or(false);
 
-    PlatformCapabilities {
-        exit: true,
-        modifier_summon: global_click,
-        global_click,
-    }
+    build_platform_capabilities(global_click)
+}
+
+#[tauri::command]
+fn open_accessibility_settings() -> Result<(), String> {
+    permissions::open_accessibility_settings()
+}
+
+#[tauri::command]
+fn recheck_accessibility_permission(app: AppHandle) -> PlatformCapabilities {
+    let caps = try_activate_global_click(&app);
+    let _ = app.emit("capabilities-changed", &caps);
+    caps
 }
 
 #[tauri::command]
@@ -171,6 +258,8 @@ pub fn run() {
             set_hit_regions,
             sync_settings,
             get_platform_capabilities,
+            open_accessibility_settings,
+            recheck_accessibility_permission,
             load_preferences,
             save_preferences,
             show_overlay,
@@ -178,10 +267,17 @@ pub fn run() {
             confirm_quit
         ])
         .setup(move |app| {
+            overlay::configure_app_for_overlay(app);
+
             let handle = app.handle().clone();
 
+            #[cfg(target_os = "windows")]
             let exe_path = std::env::current_exe().ok();
+            #[cfg(target_os = "windows")]
             let exe_dir = exe_path.as_deref().and_then(std::path::Path::parent);
+            #[cfg(not(target_os = "windows"))]
+            let exe_dir: Option<&std::path::Path> = None;
+
             let fallback_dir = app
                 .path()
                 .app_local_data_dir()
@@ -191,10 +287,16 @@ pub fn run() {
             overlay::create_overlay_window(&handle, &shared_state, &data_paths.webview_dir)?;
             app.manage(data_paths);
 
+            let click_manager = GlobalClickManager::start(handle.clone(), Arc::clone(&shared_state));
+            // When global click hook cannot start (e.g. macOS without Accessibility permission),
+            // keep effective state degraded to disabled until the user grants permission.
+            if !click_manager.is_active() && permissions::requires_accessibility_permission() {
+                shared_state.set_summon_mode(SummonMode::Disabled);
+            }
+
             let tray_handles = tray::setup_tray(&handle, Arc::clone(&shared_state))?;
             app.manage(tray_handles);
 
-            let click_manager = GlobalClickManager::start(handle.clone(), Arc::clone(&shared_state));
             let hittest_thread = hittest::start_hittest_thread(handle.clone(), Arc::clone(&shared_state));
 
             app.manage(RuntimeHandles {

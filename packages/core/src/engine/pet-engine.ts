@@ -185,6 +185,13 @@ export class PetEngine implements TablePetHandle {
       onScaleChange: (s) => this.setScale(s),
       onRoamChange: (enabled) => this.setRoamEnabled(enabled),
       onSummonModeChange: (mode) => this.setSummonMode(mode),
+      onOpenAccessibilitySettings: async () => {
+        await this.adapter.openAccessibilitySettings?.();
+      },
+      onRecheckAccessibilityPermission: async () => {
+        if (!this.adapter.recheckAccessibilityPermission) return null;
+        return this.adapter.recheckAccessibilityPermission();
+      },
       onExit: () => {
         void this.persistNow().finally(() => this.adapter.exit?.());
       },
@@ -381,6 +388,24 @@ export class PetEngine implements TablePetHandle {
         }),
       );
     }
+
+    if (this.adapter.onCapabilitiesChange) {
+      this.cleanups.push(
+        this.adapter.onCapabilitiesChange((caps) => {
+          this.menu.updateCapabilities(caps);
+          this.menu.syncState(this.storeData);
+        }),
+      );
+    }
+
+    if (this.adapter.onAccessibilityPermissionNeeded) {
+      this.cleanups.push(
+        this.adapter.onAccessibilityPermissionNeeded((requestedMode) => {
+          this.openMenu();
+          this.menu.showAccessibilityGuide(requestedMode);
+        }),
+      );
+    }
   }
 
   private handleResize(): void {
@@ -440,6 +465,9 @@ export class PetEngine implements TablePetHandle {
 
   private startLoop(): void {
     this.lastFrameMs = this.clock();
+    // Bug fix: paint the first frame synchronously so desktop overlays can reveal the window
+    // immediately after mount without waiting for rAF (which macOS WKWebView throttles while hidden).
+    this.stepAndRender(0);
     const tick = () => {
       if (this.destroyed) return;
       this.rafId = requestAnimationFrame(tick);
@@ -535,12 +563,16 @@ export class PetEngine implements TablePetHandle {
     this.storeData = { ...this.storeData, roamEnabled: enabled };
     this.fsm.setRoamEnabled(enabled);
     this.menu.syncState(this.storeData);
+    this.adapter.notifySettingsChanged?.(this.storeData);
     this.scheduleSave();
   }
 
   setSummonMode(mode: SummonMode): void {
     this.storeData = { ...this.storeData, summonMode: mode };
     this.menu.syncState(this.storeData);
+    // Bug fix: sync summon mode to native host immediately so enabling global click
+    // right after granting macOS Accessibility permission takes effect without 300ms debounce lag.
+    this.adapter.notifySettingsChanged?.(this.storeData);
     this.scheduleSave();
   }
 

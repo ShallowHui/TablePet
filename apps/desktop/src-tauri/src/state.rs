@@ -20,12 +20,17 @@ pub enum SummonMode {
     Disabled,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlatformCapabilities {
     pub exit: bool,
     pub modifier_summon: bool,
     pub global_click: bool,
+    pub accessibility_permission_required: bool,
+    pub accessibility_settings_path: String,
+    pub click_wallpaper_reveals_desktop: bool,
+    pub modifier_key_label: String,
+    pub summon_shortcut_label: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -213,6 +218,19 @@ pub fn physical_to_logical(phys_x: f64, phys_y: f64, geom: &OverlayGeometry) -> 
     (lx, ly)
 }
 
+/// Converts global logical screen coordinates (e.g. macOS `CGEventGetLocation` points)
+/// to logical coordinates relative to the overlay window top-left.
+pub fn screen_logical_to_overlay_logical(
+    screen_x: f64,
+    screen_y: f64,
+    geom: &OverlayGeometry,
+) -> (f64, f64) {
+    let sf = geom.scale_factor.max(0.5);
+    let origin_lx = f64::from(geom.origin_x) / sf;
+    let origin_ly = f64::from(geom.origin_y) / sf;
+    (screen_x - origin_lx, screen_y - origin_ly)
+}
+
 /// Returns true if a physical point lies within the overlay monitor's bounds.
 pub fn is_physical_point_in_overlay(phys_x: f64, phys_y: f64, geom: &OverlayGeometry) -> bool {
     let min_x = f64::from(geom.origin_x);
@@ -220,6 +238,11 @@ pub fn is_physical_point_in_overlay(phys_x: f64, phys_y: f64, geom: &OverlayGeom
     let max_x = min_x + f64::from(geom.width);
     let max_y = min_y + f64::from(geom.height);
     phys_x >= min_x && phys_x < max_x && phys_y >= min_y && phys_y < max_y
+}
+
+/// Returns true if a logical point relative to the overlay top-left lies within its bounds.
+pub fn is_logical_point_in_overlay(lx: f64, ly: f64, geom: &OverlayGeometry) -> bool {
+    lx >= 0.0 && lx < geom.logical_width() && ly >= 0.0 && ly < geom.logical_height()
 }
 
 /// Checks whether `(x, y)` lies inside `rect` inflated by `padding` logical pixels on each side.
@@ -286,6 +309,30 @@ mod tests {
         assert!((ly - 200.0).abs() < 1e-6);
         assert!(is_physical_point_in_overlay(-1620.0, 420.0, &geom));
         assert!(!is_physical_point_in_overlay(10.0, 420.0, &geom));
+    }
+
+    #[test]
+    fn converts_macos_screen_logical_points_with_retina_and_menubar_offset() {
+        let geom = OverlayGeometry {
+            origin_x: 0,
+            origin_y: 74, // 37pt menu bar at 2x Retina
+            width: 3024,
+            height: 1890,
+            scale_factor: 2.0,
+        };
+        // Click inside work area at (500pt, 437pt) -> (500, 400) overlay logical
+        let (lx, ly) = screen_logical_to_overlay_logical(500.0, 437.0, &geom);
+        assert!((lx - 500.0).abs() < 1e-6);
+        assert!((ly - 400.0).abs() < 1e-6);
+        assert!(is_logical_point_in_overlay(lx, ly, &geom));
+
+        // Click on macOS Menu Bar at (500pt, 18pt) -> negative y, outside overlay
+        let (mb_x, mb_y) = screen_logical_to_overlay_logical(500.0, 18.0, &geom);
+        assert!(!is_logical_point_in_overlay(mb_x, mb_y, &geom));
+
+        // Click on Dock below work area -> outside overlay
+        let (dk_x, dk_y) = screen_logical_to_overlay_logical(500.0, 990.0, &geom);
+        assert!(!is_logical_point_in_overlay(dk_x, dk_y, &geom));
     }
 
     #[test]

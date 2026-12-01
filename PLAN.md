@@ -7,7 +7,7 @@
 > [!IMPORTANT]
 > 新对话开始时先读本节，从第一个未完成项继续。状态标记：`[ ]` 未开始 · `[~]` 进行中 · `[x]` 已完成 · `[!]` 阻塞（须在行尾注明原因）。⏸ 表示需用户验收后才能继续。
 
-**当前状态**：Phase 4a（Windows 桌面端）已通过用户验收，下一阶段从 Phase 4b（macOS 桌面端适配与双端 CI/发布）开始。　**最近更新**：2026-11-30
+**当前状态**：Phase 4b（macOS 桌面端适配与双端 CI/发布）已通过用户验收，下一阶段从 Phase 5（文档收尾）开始。　**最近更新**：2026-12-01
 
 ### 规划
 - [x] 阅读 `PROD.md`，调研环境与原画
@@ -78,11 +78,11 @@
 - [x] ⏸ 用户验收 Phase 4a（Windows 桌面端）
 
 ### Phase 4b — macOS 桌面端适配与双端 CI/发布
-- [ ] `overlay.rs`（macOS 分支）：`ActivationPolicy::Accessory` + 全部桌面空间可见 + `macOSPrivateApi`
-- [ ] `input/macos.rs` + `permissions.rs`：`AXIsProcessTrusted` 辅助功能检测、`CGEventTap` 左键监听与未授权优雅降级
-- [ ] `shortcut.rs`（`⌘⌥P`）、状态栏（Menu Bar）图标与前端未授权友好指引
-- [ ] `.github/workflows/ci.yml`（Windows + macOS `cargo check / clippy / test`）与 `release.yml`（Windows `x64` NSIS `.exe` + macOS `aarch64`/`x86_64` 独立 `.dmg`）
-- [ ] ⏸ 用户在 Mac 真机验收 `.dmg`
+- [x] `overlay.rs`（macOS 分支）：`ActivationPolicy::Accessory` + 全部桌面空间可见 + `Stationary` 防显示桌面推离 + `macOSPrivateApi` + `accept_first_mouse`
+- [x] `input/macos.rs` + `permissions.rs`：`AXIsProcessTrusted` 权限检测、`CGEventTap` 左键监听与未授权优雅降级（不注册快捷键召唤）
+- [x] 状态栏（Menu Bar）图标菜单、按系统版本动态显示完整权限路径指引及「点按墙纸显示桌面」温和提示
+- [x] `.github/workflows/ci.yml`（Windows + macOS `cargo check / clippy / test`）与 `release.yml`（Windows `x64` NSIS `.exe` + macOS `aarch64`/`x86_64` 独立 `.dmg`）
+- [x] ⏸ 用户在 Mac 真机验收 `.dmg`
 
 ### Phase 5 — 文档收尾
 - [ ] `README.md`
@@ -420,9 +420,9 @@ scripts/extract-assets/
 | :--- | :--- |
 | `tauri.conf.json` | 开启 `macOSPrivateApi: true`，打包目标为 `["nsis", "dmg"]`（Windows 仅 NSIS `.exe`，macOS 标准 `.dmg`） |
 | `src/overlay.rs`（macOS 分支） | `ActivationPolicy::Accessory`（不在 Dock 显示）+ 全部桌面空间可见 |
-| `src/input/macos.rs` | 先 `AXIsProcessTrusted()` 检查；已授权 → `CGEventTap` 仅监听左键；未授权 → 不启动、上报 `globalClick=false`，自动降级为快捷键召唤 |
-| `src/permissions.rs` | 仅当用户主动开启「全局点击跟随」且未授权时，前端菜单显示友好指引并可打开系统设置辅助功能页 |
-| `src/shortcut.rs` / `src/tray.rs` | 适配 macOS 全局快捷键（`⌘⌥P`）与顶部状态栏（Menu Bar）图标菜单 |
+| `src/input/macos.rs` | 先 `AXIsProcessTrusted()` 检查；已授权 → `CGEventTap`（`kCGEventTapOptionDefault`）仅监听左键；未授权 → 不启动、上报 `globalClick=false`，自动降级为自主漫游 + 本体交互 |
+| `src/permissions.rs` | 仅当用户主动开启「全局点击跟随」或「Option+点击」且未授权时，前端菜单显示包含完整「系统设置 → 隐私与安全性 → 辅助功能」路径的友好指引，并支持一键打开系统设置与重新检测 |
+| `src/shortcut.rs` / `src/tray.rs` | macOS 不注册快捷键召唤，适配顶部状态栏（Menu Bar）图标菜单与 `Option+点击` 文案 |
 | `.github/workflows/ci.yml` | PR 上运行 `lint / typecheck / test / build`（Node）与 `cargo check / clippy / test`（Windows + macOS） |
 | `.github/workflows/release.yml` | `tauri-apps/tauri-action` 矩阵构建 `windows-latest`（`x64` NSIS `.exe`）与 `macos-latest`（Apple Silicon `aarch64` `.dmg` + Intel `x86_64` `.dmg` 两个独立包），打 tag 时上传 Release |
 
@@ -479,7 +479,7 @@ pnpm --filter desktop tauri build   # Windows 本地出包
 - **Web**：漫游、三视图切换与镜像、单击慢走/双击快跑且停在光标旁、戳一戳、摸头、拖拽摇晃与落地回弹、3 分钟入睡与唤醒、右键菜单设置刷新后保留、陪伴时长刷新后从 0 重新计时、120/144Hz 显示器动画速度一致；
 - **挂件**：嵌入示例页后宿主页面可正常点击和选中文字，样式无互相污染；
 - **Windows**：底层窗口操作完全无感、悬停角色时可交互、全局点击/`Alt`+点击/关闭三种召唤模式、托盘菜单、退出后无残留进程、无开机自启项；
-- **macOS（用户真机）**：未授权辅助功能时正常运行并降级为快捷键召唤、授权后全局点击生效、状态栏菜单、无 Dock 图标。
+- **macOS（用户真机）**：未授权辅助功能时正常运行并降级为自主漫游 + 本体交互（无弹窗、无快捷键召唤）、点击跟随触发完整路径指引、授权后全局点击生效、状态栏菜单、无 Dock 图标。
 
 ---
 

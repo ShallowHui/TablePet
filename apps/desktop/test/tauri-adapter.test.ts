@@ -15,7 +15,24 @@ function createMockBridge() {
     async invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
       invoked.push({ cmd, args });
       if (cmd === 'get_platform_capabilities') {
-        return { exit: true, modifierSummon: true, globalClick: true } as T;
+        return {
+          exit: true,
+          modifierSummon: true,
+          globalClick: true,
+          accessibilityPermissionRequired: false,
+          modifierKeyLabel: 'Alt',
+          summonShortcutLabel: 'Ctrl+Alt+P',
+        } as T;
+      }
+      if (cmd === 'recheck_accessibility_permission') {
+        return {
+          exit: true,
+          modifierSummon: true,
+          globalClick: true,
+          accessibilityPermissionRequired: false,
+          modifierKeyLabel: 'Option',
+          summonShortcutLabel: '⌘⌥P',
+        } as T;
       }
       if (cmd === 'load_preferences') {
         return persisted as T;
@@ -94,7 +111,14 @@ describe('TauriPlatformAdapter', () => {
     });
 
     await adapter.init();
-    expect(adapter.capabilities).toEqual({ exit: true, modifierSummon: true, globalClick: true });
+    expect(adapter.capabilities).toEqual({
+      exit: true,
+      modifierSummon: true,
+      globalClick: true,
+      accessibilityPermissionRequired: false,
+      modifierKeyLabel: 'Alt',
+      summonShortcutLabel: 'Ctrl+Alt+P',
+    });
 
     const blankSpy = vi.fn();
     const cursorSpy = vi.fn();
@@ -102,6 +126,8 @@ describe('TauriPlatformAdapter', () => {
     const outsideSpy = vi.fn();
     const settingsSpy = vi.fn();
     const menuSpy = vi.fn();
+    const capsSpy = vi.fn();
+    const permNeededSpy = vi.fn();
 
     adapter.onBlankClick(blankSpy);
     adapter.onCursorMove(cursorSpy);
@@ -109,6 +135,8 @@ describe('TauriPlatformAdapter', () => {
     adapter.onOutsideClick(outsideSpy);
     adapter.onExternalSettingsChange(settingsSpy);
     adapter.onOpenMenuRequest(menuSpy);
+    adapter.onCapabilitiesChange(capsSpy);
+    adapter.onAccessibilityPermissionNeeded(permNeededSpy);
 
     emit('global-click', { x: 100, y: 200, t: 1234, modifier: true });
     emit('cursor-move', { x: 50, y: 60 });
@@ -116,6 +144,7 @@ describe('TauriPlatformAdapter', () => {
     emit('outside-click');
     emit('settings-changed', { roamEnabled: false });
     emit('open-menu');
+    emit('accessibility-permission-needed', { requestedMode: 'modifier_click' });
 
     expect(blankSpy).toHaveBeenCalledWith({ x: 100, y: 200, t: 1234, modifier: true });
     expect(cursorSpy).toHaveBeenCalledWith(50, 60);
@@ -123,9 +152,14 @@ describe('TauriPlatformAdapter', () => {
     expect(outsideSpy).toHaveBeenCalledTimes(1);
     expect(settingsSpy).toHaveBeenCalledWith({ roamEnabled: false });
     expect(menuSpy).toHaveBeenCalledTimes(1);
+    expect(permNeededSpy).toHaveBeenCalledWith('modifier_click');
 
     adapter.setHitRegions([{ x: 10, y: 20, w: 100, h: 150 }]);
     adapter.notifySettingsChanged(DEFAULT_STORE_DATA);
+    await adapter.openAccessibilitySettings();
+    const rechecked = await adapter.recheckAccessibilityPermission();
+    expect(rechecked.modifierKeyLabel).toBe('Option');
+    expect(capsSpy).toHaveBeenCalledWith(rechecked);
     await adapter.showOverlay();
     await adapter.exit();
 
@@ -133,6 +167,8 @@ describe('TauriPlatformAdapter', () => {
       'get_platform_capabilities',
       'set_hit_regions',
       'sync_settings',
+      'open_accessibility_settings',
+      'recheck_accessibility_permission',
       'show_overlay',
       'quit',
     ]);

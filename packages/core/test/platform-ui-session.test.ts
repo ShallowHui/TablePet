@@ -119,6 +119,85 @@ describe('storage, session timer, formatting, menu, and interactions', () => {
     expect(roamChanges).toEqual([]);
   });
 
+  it('shows friendly macOS Accessibility guide only when user opts into click summon while unauthorized', async () => {
+    const summonChanges: string[] = [];
+    const openSettingsSpy = vi.fn(async () => {});
+    let trusted = false;
+
+    const menu = new PetContextMenu(
+      document.body,
+      {
+        exit: true,
+        modifierSummon: false,
+        globalClick: false,
+        accessibilityPermissionRequired: true,
+        accessibilitySettingsPath: '系统设置 → 隐私与安全 → 设备控制和数据访问',
+        clickWallpaperRevealsDesktop: true,
+        modifierKeyLabel: 'Option',
+        summonShortcutLabel: '',
+      },
+      DEFAULT_STORE_DATA,
+      {
+        getSessionSeconds: () => 5,
+        onScaleChange: () => {},
+        onRoamChange: () => {},
+        onSummonModeChange: (m) => summonChanges.push(m),
+        onOpenAccessibilitySettings: openSettingsSpy,
+        onRecheckAccessibilityPermission: async () => ({
+          exit: true,
+          modifierSummon: trusted,
+          globalClick: trusted,
+          accessibilityPermissionRequired: !trusted,
+          accessibilitySettingsPath: '系统设置 → 隐私与安全 → 设备控制和数据访问',
+          clickWallpaperRevealsDesktop: true,
+          modifierKeyLabel: 'Option',
+          summonShortcutLabel: '',
+        }),
+        onVisibilityChange: () => {},
+      },
+    );
+
+    menu.open(300, 300, 1280, 720);
+    const shadow = menu.host.shadowRoot!;
+    const guide = shadow.querySelector('[data-tablepet-ui="accessibility-guide"]') as HTMLElement;
+    const wallpaperTip = shadow.querySelector('[data-tablepet-ui="wallpaper-tip"]') as HTMLElement;
+    const buttons = Array.from(shadow.querySelectorAll('.seg-btn')) as HTMLButtonElement[];
+
+    // Guide & wallpaper tip stay hidden until user actively opts in / activates global_click
+    expect(guide.classList.contains('visible')).toBe(false);
+    expect(wallpaperTip.classList.contains('visible')).toBe(false);
+    expect(buttons.map((b) => b.textContent)).toEqual(['点击跟随', 'Option+点击', '关闭']);
+    expect(guide.textContent).toContain('系统设置 → 隐私与安全 → 设备控制和数据访问');
+    expect(guide.textContent).not.toContain('快捷键召唤');
+
+    // Clicking "点击跟随" while unauthorized reveals the inline guide instead of faking activation
+    buttons[0]!.click();
+    expect(guide.classList.contains('visible')).toBe(true);
+    expect(summonChanges).toEqual([]);
+
+    // Clicking "打开系统设置" invokes the OS settings callback
+    const [openBtn, recheckBtn] = Array.from(
+      guide.querySelectorAll('.perm-btn'),
+    ) as HTMLButtonElement[];
+    openBtn!.click();
+    expect(openSettingsSpy).toHaveBeenCalledTimes(1);
+
+    // Recheck after permission is granted hides the guide, activates requested mode, and shows wallpaper tip
+    trusted = true;
+    recheckBtn!.click();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(guide.classList.contains('visible')).toBe(false);
+    expect(wallpaperTip.classList.contains('visible')).toBe(true);
+    expect(summonChanges).toEqual(['global_click']);
+
+    // Switching to Option+click hides the wallpaper conflict tip
+    buttons[1]!.click();
+    expect(wallpaperTip.classList.contains('visible')).toBe(false);
+
+    menu.destroy();
+  });
+
   it('recognizes poke, drag, and head petting gestures accurately', () => {
     let nowMs = 0;
     const events: string[] = [];

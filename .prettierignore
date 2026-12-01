@@ -3,6 +3,7 @@ dist/
 target/
 pnpm-lock.yaml
 apps/desktop/src-tauri/gen/
+packages/core/assets/
 scripts/extract-assets/out/
 scripts/extract-assets/work/
 scripts/extract-assets/debug/

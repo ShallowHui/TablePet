@@ -15,6 +15,8 @@ export interface PetMenuCallbacks {
   onScaleChange(scale: number): void;
   onRoamChange(enabled: boolean): void;
   onSummonModeChange(mode: SummonMode): void;
+  onOpenAccessibilitySettings?(): Promise<void>;
+  onRecheckAccessibilityPermission?(): Promise<PlatformCapabilities | null>;
   onExit?(): void;
   onVisibilityChange(visible: boolean, rect: Rect | null): void;
 }
@@ -270,6 +272,80 @@ input[type="range"]:focus-visible,
 .exit-btn:hover {
   background: rgba(254, 202, 202, 0.58);
 }
+.perm-guide {
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 11px;
+  border-radius: 14px;
+  background: rgba(219, 234, 254, 0.42);
+  border: 1px solid rgba(96, 165, 250, 0.45);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.7);
+}
+.perm-guide.visible {
+  display: flex;
+}
+.perm-text {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--tablepet-glass-ink, #0c1f42);
+}
+.perm-status {
+  font-size: 11px;
+  color: var(--tablepet-glass-accent, #1d4ed8);
+  font-weight: 600;
+  display: none;
+}
+.perm-status.visible {
+  display: block;
+}
+.perm-actions {
+  display: flex;
+  gap: 6px;
+}
+.perm-btn {
+  flex: 1;
+  appearance: none;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.58);
+  color: var(--tablepet-glass-ink, #0c1f42);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.16s ease;
+}
+.perm-btn:hover {
+  background: rgba(255, 255, 255, 0.82);
+}
+.perm-btn.primary {
+  background: linear-gradient(140deg, rgba(56, 189, 248, 0.85), rgba(37, 99, 235, 0.88));
+  border-color: rgba(255, 255, 255, 0.68);
+  color: #ffffff;
+  text-shadow: none;
+}
+.perm-btn.primary:hover {
+  background: linear-gradient(140deg, rgba(56, 189, 248, 0.95), rgba(37, 99, 235, 0.96));
+}
+.perm-btn:focus-visible {
+  outline: 2px solid var(--tablepet-glass-accent, #2563eb);
+  outline-offset: 2px;
+}
+.wallpaper-tip {
+  display: none;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--tablepet-glass-muted, #27416b);
+  padding: 7px 9px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.52);
+}
+.wallpaper-tip.visible {
+  display: block;
+}
 @media (prefers-reduced-motion: reduce) {
   .card.open {
     animation: none;
@@ -293,13 +369,22 @@ export class PetContextMenu {
   private readonly scaleValEl: HTMLSpanElement;
   private readonly roamInput: HTMLInputElement;
   private readonly summonButtons: Array<{ mode: SummonMode; el: HTMLButtonElement }> = [];
+  private readonly permGuideEl: HTMLDivElement;
+  private readonly permTextEl: HTMLDivElement;
+  private readonly permStatusEl: HTMLDivElement;
+  private readonly wallpaperTipEl: HTMLDivElement;
   private readonly exitBtn: HTMLButtonElement | null;
   private readonly callbacks: PetMenuCallbacks;
   private readonly glass: LiquidGlassHandle;
 
+  private capabilities: PlatformCapabilities;
+  private currentSummonMode: SummonMode = 'global_click';
+  private pendingSummonMode: SummonMode = 'global_click';
   private isOpen = false;
   private refreshTimer: ReturnType<typeof setInterval> | null = null;
   private lastRect: Rect | null = null;
+  private lastViewportW = 1280;
+  private lastViewportH = 720;
 
   private readonly onWindowPointerDown = (e: PointerEvent): void => {
     if (!this.isOpen) return;
@@ -321,6 +406,7 @@ export class PetContextMenu {
     callbacks: PetMenuCallbacks,
   ) {
     this.callbacks = callbacks;
+    this.capabilities = { ...capabilities };
 
     this.host = document.createElement('div');
     this.host.setAttribute('data-tablepet-ui', 'menu');
@@ -391,18 +477,20 @@ export class PetContextMenu {
     summonGroup.setAttribute('role', 'radiogroup');
     summonGroup.setAttribute('aria-label', '点击召唤模式');
 
+    const modLabel = this.capabilities.modifierKeyLabel ?? 'Alt';
+    const allowPermGatedSummon = Boolean(this.capabilities.accessibilityPermissionRequired);
     const options: Array<{ value: SummonMode; text: string; title: string; enabled: boolean }> = [
       {
         value: 'global_click',
         text: '点击跟随',
         title: '单击慢走 / 双击快跑',
-        enabled: capabilities.globalClick,
+        enabled: this.capabilities.globalClick || allowPermGatedSummon,
       },
       {
         value: 'modifier_click',
-        text: 'Alt+点击',
-        title: '按住 Alt 单/双击召唤',
-        enabled: capabilities.modifierSummon,
+        text: `${modLabel}+点击`,
+        title: `按住 ${modLabel} 单/双击召唤`,
+        enabled: this.capabilities.modifierSummon || allowPermGatedSummon,
       },
       { value: 'disabled', text: '关闭', title: '关闭空白处点击召唤', enabled: true },
     ];
@@ -416,13 +504,67 @@ export class PetContextMenu {
       btn.setAttribute('role', 'radio');
       btn.setAttribute('aria-checked', 'false');
       btn.addEventListener('click', () => {
+        if (
+          opt.value !== 'disabled' &&
+          !this.capabilities.globalClick &&
+          this.capabilities.accessibilityPermissionRequired
+        ) {
+          this.showAccessibilityGuide(opt.value);
+          return;
+        }
+        this.hideAccessibilityGuide();
         this.updateSummonSelection(opt.value);
         this.callbacks.onSummonModeChange(opt.value);
       });
       this.summonButtons.push({ mode: opt.value, el: btn });
       summonGroup.append(btn);
     }
-    summonWrap.append(summonLabel, summonGroup);
+
+    // Inline friendly Accessibility permission guide (only shown on macOS when user opts into click summon while unauthorized)
+    this.permGuideEl = document.createElement('div');
+    this.permGuideEl.className = 'perm-guide';
+    this.permGuideEl.setAttribute('data-tablepet-ui', 'accessibility-guide');
+
+    this.permTextEl = document.createElement('div');
+    this.permTextEl.className = 'perm-text';
+    this.updatePermissionGuideText();
+
+    this.permStatusEl = document.createElement('div');
+    this.permStatusEl.className = 'perm-status';
+
+    const permActions = document.createElement('div');
+    permActions.className = 'perm-actions';
+
+    const openSettingsBtn = document.createElement('button');
+    openSettingsBtn.type = 'button';
+    openSettingsBtn.className = 'perm-btn primary';
+    openSettingsBtn.textContent = '打开系统设置';
+    openSettingsBtn.addEventListener('click', () => {
+      const path = this.getAccessibilitySettingsPath();
+      this.permStatusEl.textContent = `已打开系统设置，请在「${path}」开启 TablePet 开关后点击「重新检测」。`;
+      this.permStatusEl.classList.add('visible');
+      this.remeasureIfOpen();
+      void this.callbacks.onOpenAccessibilitySettings?.();
+    });
+
+    const recheckBtn = document.createElement('button');
+    recheckBtn.type = 'button';
+    recheckBtn.className = 'perm-btn';
+    recheckBtn.textContent = '重新检测';
+    recheckBtn.addEventListener('click', () => {
+      void this.handleRecheckPermission();
+    });
+
+    permActions.append(openSettingsBtn, recheckBtn);
+    this.permGuideEl.append(this.permTextEl, this.permStatusEl, permActions);
+
+    // Gentle tip when macOS "Click wallpaper to reveal desktop" is active alongside global click summon
+    this.wallpaperTipEl = document.createElement('div');
+    this.wallpaperTipEl.className = 'wallpaper-tip';
+    this.wallpaperTipEl.setAttribute('data-tablepet-ui', 'wallpaper-tip');
+    this.wallpaperTipEl.textContent = `提示：系统已开启「点按墙纸以显示桌面」，点击壁纸会收起窗口，建议改用「${modLabel}+点击」或在系统设置中关闭该项。`;
+
+    summonWrap.append(summonLabel, summonGroup, this.wallpaperTipEl, this.permGuideEl);
 
     this.card.append(header, scaleWrap, roamRow, summonWrap);
 
@@ -459,12 +601,93 @@ export class PetContextMenu {
     window.addEventListener('keydown', this.onKeyDown);
   }
 
+  private getAccessibilitySettingsPath(): string {
+    const custom = this.capabilities.accessibilitySettingsPath?.trim();
+    return custom && custom.length > 0 ? custom : '系统设置 → 隐私与安全性 → 辅助功能';
+  }
+
+  private updatePermissionGuideText(): void {
+    const path = this.getAccessibilitySettingsPath();
+    this.permTextEl.textContent = `需开启系统权限才能点击空白召唤。请前往「${path}」找到并勾选 TablePet。`;
+  }
+
+  private updateWallpaperTipVisibility(): void {
+    const show = Boolean(
+      this.capabilities.clickWallpaperRevealsDesktop &&
+      this.capabilities.globalClick &&
+      this.currentSummonMode === 'global_click',
+    );
+    const wasVisible = this.wallpaperTipEl.classList.contains('visible');
+    this.wallpaperTipEl.classList.toggle('visible', show);
+    if (show !== wasVisible) {
+      this.remeasureIfOpen();
+    }
+  }
+
+  private async handleRecheckPermission(): Promise<void> {
+    const next = await this.callbacks.onRecheckAccessibilityPermission?.();
+    if (!next) return;
+    this.updateCapabilities(next);
+    if (next.globalClick) {
+      this.hideAccessibilityGuide();
+      this.updateSummonSelection(this.pendingSummonMode);
+      this.callbacks.onSummonModeChange(this.pendingSummonMode);
+    } else {
+      const path = this.getAccessibilitySettingsPath();
+      this.permStatusEl.textContent = `尚未检测到权限。请确认「${path}」已勾选 TablePet；若已勾选仍无效，请点「−」移除旧条目后重新添加并重启应用。`;
+      this.permStatusEl.classList.add('visible');
+      this.remeasureIfOpen();
+    }
+  }
+
+  updateCapabilities(caps: PlatformCapabilities): void {
+    this.capabilities = { ...caps };
+    this.updatePermissionGuideText();
+    if (caps.globalClick) {
+      this.hideAccessibilityGuide();
+    }
+    this.updateWallpaperTipVisibility();
+  }
+
+  showAccessibilityGuide(requestedMode: SummonMode = 'global_click'): void {
+    this.pendingSummonMode = requestedMode === 'disabled' ? 'global_click' : requestedMode;
+    this.permGuideEl.classList.add('visible');
+    this.remeasureIfOpen();
+  }
+
+  hideAccessibilityGuide(): void {
+    if (!this.permGuideEl.classList.contains('visible')) return;
+    this.permGuideEl.classList.remove('visible');
+    this.permStatusEl.classList.remove('visible');
+    this.remeasureIfOpen();
+  }
+
+  private remeasureIfOpen(): void {
+    if (!this.isOpen) return;
+    const measured = this.card.getBoundingClientRect();
+    const w = measured.width > 0 ? measured.width : 268;
+    const h = measured.height > 0 ? measured.height : this.exitBtn ? 260 : 216;
+    const pad = 12;
+    const currentLeft = parseFloat(this.card.style.left) || pad;
+    const currentTop = parseFloat(this.card.style.top) || pad;
+    const left = clamp(currentLeft, pad, Math.max(pad, this.lastViewportW - w - pad));
+    const top = clamp(currentTop, pad, Math.max(pad, this.lastViewportH - h - pad));
+
+    this.card.style.left = `${Math.round(left)}px`;
+    this.card.style.top = `${Math.round(top)}px`;
+    this.lastRect = { x: Math.round(left), y: Math.round(top), w: Math.round(w), h: Math.round(h) };
+    this.glass.update();
+    this.callbacks.onVisibilityChange(true, this.lastRect);
+  }
+
   private updateSummonSelection(mode: SummonMode): void {
+    this.currentSummonMode = mode;
     for (const item of this.summonButtons) {
       const active = item.mode === mode;
       item.el.classList.toggle('is-active', active);
       item.el.setAttribute('aria-checked', String(active));
     }
+    this.updateWallpaperTipVisibility();
   }
 
   get openState(): boolean {
@@ -479,8 +702,12 @@ export class PetContextMenu {
     this.scaleInput.value = String(data.scale);
     this.scaleValEl.textContent = `${data.scale.toFixed(2)}x`;
     this.roamInput.checked = data.roamEnabled;
-    if (this.summonButtons.some((item) => item.mode === data.summonMode)) {
-      this.updateSummonSelection(data.summonMode);
+    const effectiveMode =
+      !this.capabilities.globalClick && this.capabilities.accessibilityPermissionRequired
+        ? 'disabled'
+        : data.summonMode;
+    if (this.summonButtons.some((item) => item.mode === effectiveMode)) {
+      this.updateSummonSelection(effectiveMode);
     }
   }
 
@@ -489,6 +716,8 @@ export class PetContextMenu {
   }
 
   open(anchorX: number, anchorY: number, viewportW: number, viewportH: number): void {
+    this.lastViewportW = viewportW;
+    this.lastViewportH = viewportH;
     this.refreshDuration();
     this.card.classList.add('open');
     this.isOpen = true;

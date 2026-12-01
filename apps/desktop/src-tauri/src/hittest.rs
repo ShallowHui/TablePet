@@ -1,7 +1,8 @@
-use crate::state::{
-    hit_test_with_hysteresis, is_near_pet, is_physical_point_in_overlay, physical_to_logical,
-    SharedState,
-};
+use crate::state::{hit_test_with_hysteresis, is_near_pet, OverlayGeometry, SharedState};
+#[cfg(target_os = "macos")]
+use crate::state::{is_logical_point_in_overlay, screen_logical_to_overlay_logical};
+#[cfg(not(target_os = "macos"))]
+use crate::state::{is_physical_point_in_overlay, physical_to_logical};
 use serde::Serialize;
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
@@ -20,6 +21,58 @@ struct CursorMovePayload {
     y: f64,
 }
 
+/// Queries the current cursor position in overlay-relative logical coordinates.
+/// Bug fix: on macOS, Tauri's `app.cursor_position()` dispatches synchronously to the AppKit main
+/// thread 60 times per second, competing with WKWebView/WindowServer during Show Desktop transitions
+/// and causing brief stutters. Querying `CGEventCreate(NULL)` + `CGEventGetLocation` runs entirely
+/// off the main thread with zero Accessibility permission required.
+#[cfg(target_os = "macos")]
+fn sample_cursor_in_overlay(_app: &AppHandle, geom: &OverlayGeometry) -> Option<(bool, f64, f64)> {
+    use std::ffi::c_void;
+    use std::ptr;
+
+    #[repr(C)]
+    #[derive(Debug, Clone, Copy)]
+    struct CGPoint {
+        x: f64,
+        y: f64,
+    }
+
+    #[link(name = "CoreGraphics", kind = "framework")]
+    extern "C" {
+        fn CGEventCreate(source: *const c_void) -> *mut c_void;
+        fn CGEventGetLocation(event: *mut c_void) -> CGPoint;
+    }
+    #[link(name = "CoreFoundation", kind = "framework")]
+    extern "C" {
+        fn CFRelease(cf: *const c_void);
+    }
+
+    // SAFETY: `CGEventCreate(NULL)` returns a newly allocated null CGEvent containing the current
+    // global cursor location in Quartz points, which we immediately release after reading.
+    let loc = unsafe {
+        let ev = CGEventCreate(ptr::null());
+        if ev.is_null() {
+            return None;
+        }
+        let pt = CGEventGetLocation(ev);
+        CFRelease(ev.cast());
+        pt
+    };
+
+    let (lx, ly) = screen_logical_to_overlay_logical(loc.x, loc.y, geom);
+    let in_overlay = is_logical_point_in_overlay(lx, ly, geom);
+    Some((in_overlay, lx, ly))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn sample_cursor_in_overlay(app: &AppHandle, geom: &OverlayGeometry) -> Option<(bool, f64, f64)> {
+    let pos = app.cursor_position().ok()?;
+    let in_overlay = is_physical_point_in_overlay(pos.x, pos.y, geom);
+    let (lx, ly) = physical_to_logical(pos.x, pos.y, geom);
+    Some((in_overlay, lx, ly))
+}
+
 /// Spawns the background 60Hz cursor poller that drives dynamic click-through toggling
 /// and forwards nearby cursor coordinates for gaze tracking.
 pub fn start_hittest_thread(app: AppHandle, state: Arc<SharedState>) -> JoinHandle<()> {
@@ -31,10 +84,8 @@ pub fn start_hittest_thread(app: AppHandle, state: Arc<SharedState>) -> JoinHand
             let mut was_near_pet = false;
 
             while !state.is_shutdown() {
-                if let Ok(pos) = app.cursor_position() {
-                    let geom = state.overlay_geometry();
-                    let in_overlay = is_physical_point_in_overlay(pos.x, pos.y, &geom);
-                    let (lx, ly) = physical_to_logical(pos.x, pos.y, &geom);
+                let geom = state.overlay_geometry();
+                if let Some((in_overlay, lx, ly)) = sample_cursor_in_overlay(&app, &geom) {
                     let rects = state.hit_regions();
 
                     let next_inside = if in_overlay {
@@ -54,6 +105,13 @@ pub fn start_hittest_thread(app: AppHandle, state: Arc<SharedState>) -> JoinHand
                         currently_inside = next_inside;
                         if let Some(window) = app.get_webview_window("main") {
                             let _ = window.set_ignore_cursor_events(!currently_inside);
+                            // Bug fix: on macOS, when the cursor enters an open settings menu,
+                            // focus the overlay immediately so hover states and controls respond
+                            // without requiring a preliminary focus click.
+                            #[cfg(target_os = "macos")]
+                            if currently_inside && state.is_menu_open() {
+                                let _ = window.set_focus();
+                            }
                         }
                     }
 
