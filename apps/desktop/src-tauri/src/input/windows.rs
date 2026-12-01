@@ -1,4 +1,4 @@
-use super::{ClickCoords, GlobalClickSource, RawClickEvent};
+use super::{ClickCoords, ClickSourceEvent, GlobalClickSource, RawClickEvent};
 use std::sync::{mpsc, Mutex, OnceLock};
 use std::thread::{self, JoinHandle};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -13,9 +13,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 /// Global channel endpoint read by the Win32 low-level hook callback.
 /// Callback only performs an O(1) try_lock + channel send so Windows never drops the hook.
-static HOOK_SENDER: OnceLock<Mutex<Option<mpsc::Sender<RawClickEvent>>>> = OnceLock::new();
+static HOOK_SENDER: OnceLock<Mutex<Option<mpsc::Sender<ClickSourceEvent>>>> = OnceLock::new();
 
-fn sender_slot() -> &'static Mutex<Option<mpsc::Sender<RawClickEvent>>> {
+fn sender_slot() -> &'static Mutex<Option<mpsc::Sender<ClickSourceEvent>>> {
     HOOK_SENDER.get_or_init(|| Mutex::new(None))
 }
 
@@ -37,14 +37,14 @@ unsafe extern "system" fn low_level_mouse_proc(
 
         if let Ok(guard) = sender_slot().try_lock() {
             if let Some(tx) = guard.as_ref() {
-                let _ = tx.send(RawClickEvent {
+                let _ = tx.send(ClickSourceEvent::Click(RawClickEvent {
                     coords: ClickCoords::Physical {
                         x: f64::from(info.pt.x),
                         y: f64::from(info.pt.y),
                     },
                     alt_pressed,
                     timestamp_ms: now_ms(),
-                });
+                }));
             }
         }
     }
@@ -58,7 +58,7 @@ pub struct WindowsClickHook {
 }
 
 impl WindowsClickHook {
-    pub fn start(tx: mpsc::Sender<RawClickEvent>) -> Option<Self> {
+    pub fn start(tx: mpsc::Sender<ClickSourceEvent>) -> Option<Self> {
         if let Ok(mut guard) = sender_slot().lock() {
             *guard = Some(tx);
         }

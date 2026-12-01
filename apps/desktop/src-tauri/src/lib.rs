@@ -45,7 +45,6 @@ fn set_hit_regions(
     app: AppHandle,
     rects: Vec<Rect>,
     state: State<'_, Arc<SharedState>>,
-    handles: State<'_, RuntimeHandles>,
 ) {
     let was_menu_open = state.is_menu_open();
     let now_menu_open = rects.len() > 1;
@@ -53,27 +52,23 @@ fn set_hit_regions(
 
     // Bug fix: on macOS, focus the overlay immediately when the settings menu opens so hover
     // states, buttons, sliders, and Esc dismissal work on the very first interaction.
-    // Also refresh dynamic OS capabilities (e.g. "Click wallpaper to reveal desktop") on menu open.
+    // Also passively reactivate the global click hook if Accessibility permission was re-granted
+    // at runtime (never prompts), and refresh dynamic OS capabilities on menu open.
     #[cfg(target_os = "macos")]
     if !was_menu_open && now_menu_open {
         overlay::focus_overlay_window(&app);
-        let global_click = handles
-            .click_manager
-            .lock()
-            .ok()
-            .and_then(|g| g.as_ref().map(GlobalClickManager::is_active))
-            .unwrap_or(false);
-        let caps = build_platform_capabilities(global_click);
+        let caps = try_activate_global_click(&app);
         let _ = app.emit("capabilities-changed", &caps);
     }
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = (app, was_menu_open, now_menu_open, handles);
+        let _ = (app, was_menu_open, now_menu_open);
     }
 }
 
 #[tauri::command]
 fn sync_settings(
+    app: AppHandle,
     roam_enabled: bool,
     summon_mode: SummonMode,
     scale: f64,
@@ -81,12 +76,22 @@ fn sync_settings(
     handles: State<'_, RuntimeHandles>,
     tray_handles: State<'_, TrayHandles>,
 ) {
-    let global_click_active = handles
+    let mut global_click_active = handles
         .click_manager
         .lock()
         .ok()
         .and_then(|g| g.as_ref().map(GlobalClickManager::is_active))
         .unwrap_or(false);
+
+    // Bug fix: when the user re-grants macOS Accessibility permission and selects a click summon
+    // mode directly from the floating pet menu, reactivate the global click hook here (matching
+    // tray menu behavior) and push refreshed capabilities to the frontend.
+    if summon_mode != SummonMode::Disabled && !global_click_active {
+        let caps = try_activate_global_click(&app);
+        global_click_active = caps.global_click;
+        let _ = app.emit("capabilities-changed", &caps);
+    }
+
     let effective_summon =
         if !global_click_active && permissions::requires_accessibility_permission() {
             SummonMode::Disabled
@@ -137,6 +142,26 @@ pub fn try_activate_global_click(app: &AppHandle) -> PlatformCapabilities {
     build_platform_capabilities(active)
 }
 
+/// Degrades click summon state and synchronizes tray + frontend when the OS revokes global click
+/// permission at runtime (e.g. toggling off TablePet in macOS Privacy & Security).
+/// Bug fix: avoids acquiring `RuntimeHandles::click_manager` here because this is invoked from
+/// the click dispatcher thread right before it exits, preventing any lock inversion with `stop()`.
+pub fn on_global_click_revoked(app: &AppHandle) {
+    let state = app.state::<Arc<SharedState>>();
+    state.set_summon_mode(SummonMode::Disabled);
+
+    if let Some(tray_handles) = app.try_state::<TrayHandles>() {
+        tray_handles.sync(state.roam_enabled(), SummonMode::Disabled);
+    }
+
+    let caps = build_platform_capabilities(false);
+    let _ = app.emit("capabilities-changed", &caps);
+    let _ = app.emit(
+        "settings-changed",
+        serde_json::json!({ "summonMode": SummonMode::Disabled }),
+    );
+}
+
 #[tauri::command]
 fn get_platform_capabilities(handles: State<'_, RuntimeHandles>) -> PlatformCapabilities {
     let global_click = handles
@@ -150,7 +175,14 @@ fn get_platform_capabilities(handles: State<'_, RuntimeHandles>) -> PlatformCapa
 }
 
 #[tauri::command]
-fn open_accessibility_settings() -> Result<(), String> {
+fn open_accessibility_settings(state: State<'_, Arc<SharedState>>) -> Result<(), String> {
+    // Bug fix: launching macOS System Settings asynchronously steals focus from the overlay window;
+    // suppress blur-based menu dismissal briefly so the inline permission guide stays visible.
+    #[cfg(target_os = "macos")]
+    state.suppress_blur_dismiss_for(Duration::from_secs(2));
+    #[cfg(not(target_os = "macos"))]
+    let _ = state;
+
     permissions::open_accessibility_settings()
 }
 
@@ -309,6 +341,18 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| match event {
+            // Bug fix: on macOS without Accessibility permission, `CGEventTap` is inactive so
+            // outside clicks cannot be delivered through `GlobalClickManager`. Dismiss the open
+            // floating settings menu whenever the focused overlay window loses focus (clicking
+            // desktop, another app, Menu Bar, or Dock), unless briefly suppressed after opening
+            // System Settings from the permission guide.
+            #[cfg(target_os = "macos")]
+            WindowEvent::Focused(false) if window.label() == "main" => {
+                let state = window.app_handle().state::<Arc<SharedState>>();
+                if state.is_menu_open() && !state.should_ignore_blur_dismiss() {
+                    let _ = window.app_handle().emit("outside-click", ());
+                }
+            }
             WindowEvent::ScaleFactorChanged { .. } if window.label() == "main" => {
                 if let Some(webview) = window.app_handle().get_webview_window("main") {
                     let state = window.app_handle().state::<Arc<SharedState>>();

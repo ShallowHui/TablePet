@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::RwLock;
+#[cfg(any(target_os = "macos", test))]
+use std::time::{Duration, Instant};
 
 /// Logical pixel rectangle relative to the overlay window top-left.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -121,6 +123,8 @@ pub struct SharedState {
     scale: RwLock<f64>,
     shutdown: AtomicBool,
     quit_in_progress: AtomicBool,
+    #[cfg(any(target_os = "macos", test))]
+    blur_dismiss_suppressed_until: RwLock<Option<Instant>>,
 }
 
 impl Default for SharedState {
@@ -133,6 +137,8 @@ impl Default for SharedState {
             scale: RwLock::new(1.0),
             shutdown: AtomicBool::new(false),
             quit_in_progress: AtomicBool::new(false),
+            #[cfg(any(target_os = "macos", test))]
+            blur_dismiss_suppressed_until: RwLock::new(None),
         }
     }
 }
@@ -207,6 +213,24 @@ impl SharedState {
     /// Atomically marks quit in progress; returns false if already quitting.
     pub fn begin_quit(&self) -> bool {
         !self.quit_in_progress.swap(true, Ordering::SeqCst)
+    }
+
+    /// Temporarily suppresses blur-triggered menu dismissal (e.g. right after launching macOS
+    /// System Settings from the permission guide so the guide card stays visible).
+    #[cfg(any(target_os = "macos", test))]
+    pub fn suppress_blur_dismiss_for(&self, duration: Duration) {
+        if let Ok(mut guard) = self.blur_dismiss_suppressed_until.write() {
+            *guard = Instant::now().checked_add(duration);
+        }
+    }
+
+    #[cfg(any(target_os = "macos", test))]
+    pub fn should_ignore_blur_dismiss(&self) -> bool {
+        self.blur_dismiss_suppressed_until
+            .read()
+            .ok()
+            .and_then(|g| *g)
+            .is_some_and(|deadline| Instant::now() < deadline)
     }
 }
 
@@ -398,5 +422,15 @@ mod tests {
 
         let with_extra = r#"{"scale":1.0,"roamEnabled":true,"summonMode":"global_click","lastAnchor":{"xRatio":0.5,"yRatio":0.5},"unexpected":123}"#;
         assert!(serde_json::from_str::<StoredPreferences>(with_extra).is_err());
+    }
+
+    #[test]
+    fn blur_dismiss_suppression_respects_duration() {
+        let state = SharedState::default();
+        assert!(!state.should_ignore_blur_dismiss());
+        state.suppress_blur_dismiss_for(Duration::from_secs(5));
+        assert!(state.should_ignore_blur_dismiss());
+        state.suppress_blur_dismiss_for(Duration::from_secs(0));
+        assert!(!state.should_ignore_blur_dismiss());
     }
 }

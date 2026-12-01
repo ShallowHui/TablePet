@@ -28,6 +28,14 @@ pub struct RawClickEvent {
     pub timestamp_ms: u64,
 }
 
+#[allow(dead_code)]
+#[derive(Debug, Clone, Copy)]
+pub enum ClickSourceEvent {
+    Click(RawClickEvent),
+    /// Emitted when the OS revokes global click permission at runtime (macOS Accessibility).
+    Revoked,
+}
+
 #[derive(Debug, Clone, Copy, Serialize)]
 struct GlobalClickPayload {
     x: f64,
@@ -38,6 +46,9 @@ struct GlobalClickPayload {
 
 /// Cross-platform abstraction for OS-level global click hooks.
 pub trait GlobalClickSource: Send {
+    fn is_alive(&self) -> bool {
+        true
+    }
     fn stop(&mut self);
 }
 
@@ -48,7 +59,7 @@ pub struct GlobalClickManager {
 
 impl GlobalClickManager {
     pub fn start(app: AppHandle, state: Arc<SharedState>) -> Self {
-        let (tx, rx) = mpsc::channel::<RawClickEvent>();
+        let (tx, rx) = mpsc::channel::<ClickSourceEvent>();
 
         let source = start_platform_source(tx);
         let dispatcher = if source.is_some() {
@@ -61,16 +72,21 @@ impl GlobalClickManager {
     }
 
     pub fn is_active(&self) -> bool {
-        self.source.is_some()
+        // Bug fix: check live status rather than `source.is_some()` so runtime macOS permission
+        // revocation is immediately reflected in capabilities and allows clean reactivation later.
+        self.source.as_ref().is_some_and(|src| src.is_alive())
     }
 
     /// Attempts to start the platform global click source if it was previously inactive
     /// (for example, after the user grants macOS Accessibility permission at runtime).
     pub fn try_activate(&mut self, app: AppHandle, state: Arc<SharedState>) -> bool {
-        if self.source.is_some() {
+        if self.is_active() {
             return true;
         }
-        let (tx, rx) = mpsc::channel::<RawClickEvent>();
+        // Clean up any previously revoked/exited source & dispatcher before spawning a new one.
+        self.stop();
+
+        let (tx, rx) = mpsc::channel::<ClickSourceEvent>();
         let source = start_platform_source(tx);
         if source.is_some() {
             self.source = source;
@@ -100,15 +116,23 @@ impl Drop for GlobalClickManager {
 fn spawn_click_dispatcher(
     app: AppHandle,
     state: Arc<SharedState>,
-    rx: mpsc::Receiver<RawClickEvent>,
+    rx: mpsc::Receiver<ClickSourceEvent>,
 ) -> JoinHandle<()> {
     thread::Builder::new()
         .name("tablepet-click-dispatch".to_string())
         .spawn(move || {
-            while let Ok(raw) = rx.recv() {
+            while let Ok(event) = rx.recv() {
                 if state.is_shutdown() {
                     break;
                 }
+
+                let raw = match event {
+                    ClickSourceEvent::Click(raw) => raw,
+                    ClickSourceEvent::Revoked => {
+                        crate::on_global_click_revoked(&app);
+                        break;
+                    }
+                };
 
                 let geom = state.overlay_geometry();
                 let (lx, ly) = match raw.coords {
@@ -156,16 +180,22 @@ fn spawn_click_dispatcher(
 }
 
 #[cfg(target_os = "windows")]
-fn start_platform_source(tx: mpsc::Sender<RawClickEvent>) -> Option<Box<dyn GlobalClickSource>> {
+fn start_platform_source(
+    tx: mpsc::Sender<ClickSourceEvent>,
+) -> Option<Box<dyn GlobalClickSource>> {
     windows::WindowsClickHook::start(tx).map(|h| Box::new(h) as Box<dyn GlobalClickSource>)
 }
 
 #[cfg(target_os = "macos")]
-fn start_platform_source(tx: mpsc::Sender<RawClickEvent>) -> Option<Box<dyn GlobalClickSource>> {
+fn start_platform_source(
+    tx: mpsc::Sender<ClickSourceEvent>,
+) -> Option<Box<dyn GlobalClickSource>> {
     macos::MacOsClickTap::start(tx).map(|h| Box::new(h) as Box<dyn GlobalClickSource>)
 }
 
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-fn start_platform_source(_tx: mpsc::Sender<RawClickEvent>) -> Option<Box<dyn GlobalClickSource>> {
+fn start_platform_source(
+    _tx: mpsc::Sender<ClickSourceEvent>,
+) -> Option<Box<dyn GlobalClickSource>> {
     None
 }
