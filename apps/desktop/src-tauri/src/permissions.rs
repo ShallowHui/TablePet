@@ -1,10 +1,14 @@
 /// Parses the major version number from a macOS product version string (e.g. `"27.2.1"` -> `27`).
+// Bug fix: gate macOS-only helpers behind `any(target_os = "macos", test)` so Windows
+// `cargo clippy --all-targets -- -D warnings` does not fail with `dead_code` while keeping unit tests cross-platform.
+#[cfg(any(target_os = "macos", test))]
 pub fn parse_macos_major_version(version: &str) -> Option<u32> {
     version.trim().split('.').next()?.parse::<u32>().ok()
 }
 
 /// Returns the localized Chinese macOS System Settings path for the Accessibility /
 /// Device Control permission page according to macOS major version.
+#[cfg(any(target_os = "macos", test))]
 pub fn accessibility_settings_path_for_major(major: u32) -> &'static str {
     if major >= 27 {
         "系统设置 → 隐私与安全 → 设备控制和数据访问"
@@ -16,6 +20,7 @@ pub fn accessibility_settings_path_for_major(major: u32) -> &'static str {
 /// Evaluates whether macOS "Click wallpaper to reveal desktop" is currently active.
 /// On macOS 14+, `EnableStandardClickToShowDesktop` defaults to `true` ("Always") when absent;
 /// when `false` ("Only in Stage Manager"), it only triggers if Stage Manager (`GloballyEnabled`) is on.
+#[cfg(any(target_os = "macos", test))]
 pub fn compute_click_wallpaper_reveals_desktop(
     major_version: u32,
     enable_standard_click: Option<bool>,
@@ -188,6 +193,8 @@ pub fn is_click_wallpaper_reveals_desktop_enabled() -> bool {
 /// Checks whether this process has OS permission to observe global mouse clicks.
 /// On macOS, queries `AXIsProcessTrusted()` passively (never triggers a system prompt).
 /// On other platforms, returns `true`.
+// Bug fix: gate behind `any(target_os = "macos", test)` so non-macOS library builds do not emit `dead_code`.
+#[cfg(any(target_os = "macos", test))]
 pub fn is_accessibility_trusted() -> bool {
     #[cfg(target_os = "macos")]
     {
