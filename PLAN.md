@@ -7,7 +7,7 @@
 > [!IMPORTANT]
 > 新对话开始时先读本节，从第一个未完成项继续。状态标记：`[ ]` 未开始 · `[~]` 进行中 · `[x]` 已完成 · `[!]` 阻塞（须在行尾注明原因）。⏸ 表示需用户验收后才能继续。
 
-**当前状态**：全部阶段（Phase 0–5）已完成并通过验证。　**最近更新**：2026-12-01
+**当前状态**：全部阶段（Phase 0–5）已完成并通过验证。　**最近更新**：2026-12-02
 
 ### 规划
 - [x] 阅读 `PROD.md`，调研环境与原画
@@ -62,7 +62,7 @@
 - [x] `widget.ts`：`<table-pet>` 元素、属性、自动挂载
 - [x] core 库模式构建（ESM + IIFE + assets）
 - [x] `apps/web/index.html` 体验页 + 快捷栏
-- [x] `apps/web/embed-demo.html` 嵌入演示
+- [x] ~~`apps/web/embed-demo.html` 嵌入演示~~（按需求不生成独立嵌入演示页，挂件行为由 `widget.test.ts` 验证并在 `README.md` 提供嵌入示例）
 - [x] ⏸ 用户验收 Phase 3
 
 ### Phase 4a — Windows 桌面端（Tauri v2）
@@ -73,7 +73,7 @@
 - [x] `TauriAdapter`（store、事件、热区上报、召唤与退出）
 - [x] `input/windows.rs`：低级鼠标钩子（`WH_MOUSE_LL`）+ 召唤模式过滤
 - [x] `tray.rs`、干净退出流程（原 `shortcut.rs` 全局快捷键召唤已按需求移除）
-- [x] Rust 单测 + `cargo clippy -- -D warnings`
+- [x] Rust 单测 + `cargo clippy --all-targets -- -D warnings`
 - [x] Windows 本地开发预览与可执行文件构建（`x64` NSIS `.exe` 安装向导可通过 `pnpm --filter desktop tauri:build` 生成）
 - [x] ⏸ 用户验收 Phase 4a（Windows 桌面端）
 
@@ -146,7 +146,7 @@ flowchart LR
     DESK <-->|"IPC: invoke / events"| RUST["apps/desktop/src-tauri (Rust)"]
 ```
 
-### 4.2 core 内部模块（在 PROD 目录基础上新增 `math/`、`anim/`、`interaction/`、`engine/`，将同步到 PROD 第 6 节）
+### 4.2 core 内部模块（已同步到 PROD 第 6 节）
 
 ```text
 packages/core/src/
@@ -165,7 +165,7 @@ packages/core/src/
 └── widget.ts      # <table-pet> 挂件入口
 ```
 
-### 4.3 关键接口草案
+### 4.3 关键接口（与当前代码对齐）
 
 ```typescript
 // platform/types.ts
@@ -186,30 +186,57 @@ export interface StorageAdapter {
 
 export interface Rect { x: number; y: number; w: number; h: number }
 
+export interface PlatformCapabilities {
+  exit: boolean;
+  modifierSummon: boolean;
+  globalClick: boolean;
+  accessibilityPermissionRequired?: boolean;
+  accessibilitySettingsPath?: string;
+  clickWallpaperRevealsDesktop?: boolean;
+  modifierKeyLabel?: string;
+}
+
 export interface PlatformAdapter {
   readonly kind: 'web' | 'widget' | 'desktop';
   readonly storage: StorageAdapter;
-  readonly capabilities: { exit: boolean; modifierSummon: boolean; globalClick: boolean };
+  readonly capabilities: PlatformCapabilities;
   /** 宿主侧"空白点击"来源（Web=window 捕获监听；桌面=Rust 全局钩子事件） */
   onBlankClick(cb: (e: { x: number; y: number; t: number; modifier: boolean }) => void): () => void;
   /** 宿主侧光标位置（桌面端穿透时 WebView 收不到 pointermove，需 Rust 推送） */
   onCursorMove?(cb: (x: number, y: number) => void): () => void;
-  /** 上报交互热区（角色剪影若干矩形 + 已展开菜单矩形），桌面端据此切换穿透 */
+  /** 上报交互热区（角色剪影矩形 + 已展开菜单矩形），桌面端据此切换穿透 */
   setHitRegions(rects: Rect[]): void;
   /** 托盘/状态栏要求打开菜单 */
   onOpenMenuRequest?(cb: () => void): () => void;
+  /** 桌面端点击热区外时通知收起已展开菜单 */
+  onOutsideClick?(cb: () => void): () => void;
+  /** 托盘/宿主侧外部配置变更同步 */
+  onExternalSettingsChange?(cb: (patch: Partial<TablePetStoreData>) => void): () => void;
+  /** 前端配置变更后反向同步宿主（如更新托盘勾选状态） */
+  notifySettingsChanged?(data: TablePetStoreData): void;
+  /** 平台能力动态变化通知（如 macOS 运行时授权或撤销权限） */
+  onCapabilitiesChange?(cb: (caps: PlatformCapabilities) => void): () => void;
+  /** 未授权时用户在托盘选择点击召唤，通知前端弹出权限指引 */
+  onAccessibilityPermissionNeeded?(cb: (requestedMode: SummonMode) => void): () => void;
+  /** 打开系统辅助功能权限设置页（macOS） */
+  openAccessibilitySettings?(): Promise<void>;
+  /** 重新检测系统辅助功能权限并按需激活全局点击监听（macOS） */
+  recheckAccessibilityPermission?(): Promise<PlatformCapabilities>;
   exit?(): Promise<void>;
 }
 
-// engine/PetEngine.ts
+// engine/pet-engine.ts
 export interface PetEngineOptions {
   container: HTMLElement | ShadowRoot;
   adapter: PlatformAdapter;
   assetsBase: string;          // 图集所在 URL 目录
+  initialOverrides?: Partial<TablePetStoreData>;
+  debug?: boolean;
+  preferCanvas2D?: boolean;
   clock?: () => number;        // 测试注入，默认 performance.now
   random?: () => number;       // 测试注入，默认 Math.random
 }
-export declare function mountTablePet(opts: PetEngineOptions): Promise<{ destroy(): void }>;
+export declare function mountTablePet(opts: PetEngineOptions): Promise<TablePetHandle>;
 ```
 
 ### 4.4 每帧数据流
@@ -319,7 +346,7 @@ scripts/extract-assets/
 
 **输出**（入库）：`packages/core/assets/atlas.webp`、`atlas.json`、`rig.json`（骨骼锚点、层序、网格参数）。
 
-**图层清单**：`front`、`back`、`sideBackLeg`、`sideBody`、`sideFrontLeg`、`sideArm`、`sideCover`，表情 `front|side × eyeBase/iris/blink/happy/sleepy`，`blush`。
+**图层清单**：`front`、`back`、`sideBackLeg`、`sideBody`、`sideFrontLeg`、`sideArm`、`sideCover`，表情 `front × eyeBase/iris/eyeLid/blink/happy/sleepy/blush`、`side × eyeBase/iris/blink/happy/sleepy/blush`（共 13 个表情贴片）。
 
 **初始裁剪框估计**（需在 debug 覆盖图中校准）：正视 `x 0–800`，侧视 `x 817–1420`，背视 `x 1440–2151`，`y 0–915`。
 
@@ -367,11 +394,11 @@ scripts/extract-assets/
 ### Phase 3 — Web 独立版与嵌入挂件
 
 #### [NEW] `packages/core/src/widget.ts`
-- `customElements.define('table-pet', TablePetElement)`；属性：`scale`、`roam`、`summon`（`global_click | disabled`）、`namespace`、`assets-base`、`z-index`；
+- `customElements.define('table-pet', TablePetElement)`；属性：`scale`、`roam`、`summon`（`global_click | modifier_click | disabled`）、`namespace`、`assets-base`、`z-index`、`debug`（及对应自动挂载 `data-*` 属性）；
 - Shadow DOM 内 `position: fixed; inset: 0; pointer-events: none` 画布层；`document` 级 `pointermove` 捕获做命中测试，命中时临时把画布切为 `pointer-events: auto`；空白点击监听为被动捕获，不阻断宿主页面；
 - `<script src=".../tablepet.iife.js" data-auto-mount>` 自动插入 `<table-pet>`；`assets-base` 缺省从脚本自身 URL 推导。
 
-#### [MODIFY] `packages/core/package.json` / [NEW] `vite.config.ts`
+#### [MODIFY] `packages/core/package.json` / [NEW] `scripts/build.mjs` & `vite.config.ts`
 - 库模式输出 `dist/tablepet.es.js`（ESM API）与 `dist/tablepet.iife.js`（挂件），图集复制到 `dist/assets/`；目标体积：JS gzip < 40KB。
 
 #### [NEW] `apps/web/`
@@ -387,7 +414,7 @@ scripts/extract-assets/
 先聚焦本机可直接编译、运行与实测的 **Windows 桌面端**，预留平台抽象层（`input/mod.rs`、`cfg(target_os)`）供 Phase 4b 接入 macOS：
 
 #### [NEW] `apps/desktop/src/`（前端）
-- `TauriAdapter`：存储通过 Rust `tauri-plugin-store` 命令优先写入 `<安装目录>/data/tablepet.json`（WebView2 缓存亦存放于 `<安装目录>/data/webview2`，避免占用 C 盘用户目录；若安装目录只读则自动回退系统 `app_local_data_dir`）；订阅 Rust 事件 `cursor-move / global-click / open-menu / settings-changed`；`setHitRegions` → `invoke('set_hit_regions')`；`exit` → `invoke('quit')`。
+- `TauriAdapter`：存储通过 Rust `tauri-plugin-store` 命令（`load_preferences` / `save_preferences`）优先写入 `<安装目录>/data/tablepet.json`（WebView2 缓存亦存放于 `<安装目录>/data/webview2`，避免占用 C 盘用户目录；若安装目录只读则自动回退系统 `app_local_data_dir`）；订阅 Rust 事件 `global-click / cursor-move / open-menu / outside-click / settings-changed / capabilities-changed / accessibility-permission-needed / before-quit`；`setHitRegions` → `invoke('set_hit_regions')`；退出经 `invoke('quit')` / `invoke('confirm_quit')`。
 
 #### [NEW] `apps/desktop/src-tauri/`（Windows 核心与跨端抽象）
 
@@ -400,14 +427,17 @@ scripts/extract-assets/
 | `src/hittest.rs` | 保存前端上报的热区矩形；60Hz 线程轮询 `app.cursor_position()`，进入/离开热区时调用 `set_ignore_cursor_events(false/true)`（仅状态变化时调用）；光标靠近时向前端推送 `cursor-move` 供视线跟随 |
 | `src/input/mod.rs` | `GlobalClickSource` 平台抽象；按召唤模式过滤（全局 / 修饰键 `Alt` / 关闭），点击落在热区内时忽略（交给 WebView） |
 | `src/input/windows.rs` | `WH_MOUSE_LL` 低级鼠标钩子（`windows` crate），专用线程消息循环，`GetAsyncKeyState` 判断修饰键 |
+| `src/state.rs` | 线程安全共享状态（`SharedState`）、热区滞回、物理/逻辑坐标换算与 `StoredPreferences` 严格反序列化校验 |
+| `src/storage.rs` | 安装目录便携数据路径探测（`data/tablepet.json` 与 `data/webview2`）与只读回退逻辑 |
 | `src/tray.rs` | 系统托盘菜单：打开设置、自由漫游（勾选）、召唤模式子菜单、退出；与前端设置双向同步 |
+| `nsis/hooks.nsh` | Windows NSIS 卸载钩子：勾选「删除应用数据」且非升级卸载时清理 `$INSTDIR\data` |
 
-**Rust 单测**：热区命中与滞回、物理像素↔逻辑像素坐标换算、召唤模式过滤逻辑；`cargo clippy -- -D warnings`。
+**Rust 单测**：热区命中与滞回、物理像素↔逻辑像素坐标换算、召唤模式过滤、偏好清洗与存储路径解析；`cargo clippy --all-targets -- -D warnings`。
 
 > [!NOTE]
 > 未配置代码签名时，Windows 会出现 SmartScreen 提示；签名证书属于后续可选项，不在本计划范围内。
 
-提交：`feat(desktop): scaffold tauri overlay` / `feat(desktop): add click-through hit testing` / `feat(desktop): add windows global click summon` / `feat(desktop): add tray, shortcut and store`。
+提交：`feat(desktop): scaffold tauri overlay` / `feat(desktop): add click-through hit testing` / `feat(desktop): add windows global click summon` / `feat(desktop): add tray and store`（原全局快捷键召唤已按需求移除）。
 
 ---
 
@@ -420,13 +450,13 @@ scripts/extract-assets/
 | `tauri.conf.json` | 开启 `macOSPrivateApi: true`，打包目标为 `["nsis", "dmg"]`（Windows 仅 NSIS `.exe`，macOS 标准 `.dmg`） |
 | `src/overlay.rs`（macOS 分支） | `ActivationPolicy::Accessory`（不在 Dock 显示）+ 全部桌面空间可见 |
 | `src/input/macos.rs` | 先 `AXIsProcessTrusted()` 检查；已授权 → `CGEventTap`（`kCGEventTapOptionDefault`）仅监听左键；未授权 → 不启动、上报 `globalClick=false`，自动降级为自主漫游 + 本体交互 |
-| `src/permissions.rs` | 仅当用户主动开启「全局点击跟随」或「Option+点击」且未授权时，前端菜单显示包含完整「系统设置 → 隐私与安全性 → 辅助功能」路径的友好指引，并支持一键打开系统设置与重新检测 |
+| `src/permissions.rs` | 按 macOS 主版本区分权限设置路径（macOS 27+ 为「系统设置 → 隐私与安全 → 设备控制和数据访问」，旧版为「系统设置 → 隐私与安全性 → 辅助功能」），并检测「点按墙纸以显示桌面」配置；仅当用户主动开启「点击跟随」或「Option+点击」且未授权时，前端菜单显示友好指引并支持一键打开系统设置与重新检测 |
 | `src/tray.rs` | 适配顶部状态栏（Menu Bar）图标菜单与 `Option+点击` 文案 |
 | `.github/workflows/ci.yml` | PR 上运行 `lint / typecheck / test / build`（Node）与 `cargo check / clippy / test`（Windows + macOS） |
 | `.github/workflows/release.yml` | `tauri-apps/tauri-action` 矩阵构建 `windows-latest`（`x64` NSIS `.exe`）与 `macos-latest`（Apple Silicon `aarch64` `.dmg` + Intel `x86_64` `.dmg` 两个独立包），打 tag 时上传 Release |
 
 > [!NOTE]
-> 未配置 Apple 公证签名时，macOS 需右键打开；签名证书属于后续可选项，不在本计划范围内。
+> 当前采用 ad-hoc 签名（`signingIdentity: "-"`）、未配置 Apple 公证签名，macOS 首次启动如提示“已损坏”或“无法验证开发者”，需拖入「应用程序」后执行 `xattr -cr /Applications/TablePet.app`（详见 `README.md`）；签名证书属于后续可选项，不在本计划范围内。
 
 提交：`feat(desktop): add macos overlay, event tap and permission fallback` / `ci: add build and release workflows`。
 
@@ -463,12 +493,12 @@ scripts/extract-assets/
 pnpm install
 pnpm lint
 pnpm typecheck
-pnpm test                       # Vitest：assets 管线 + core 单测
+pnpm test                       # Vitest：assets 管线 + core + desktop 适配器单测
 pnpm assets                     # 重新生成图集，并执行白边/误抠质量断言
 pnpm --filter @tablepet/core build
 pnpm --filter web build
-cd apps/desktop/src-tauri; cargo clippy -- -D warnings; cargo test
-pnpm --filter desktop tauri build   # Windows 本地出包
+cd apps/desktop/src-tauri; cargo clippy --all-targets -- -D warnings; cargo test
+pnpm --filter desktop tauri:build   # Windows 本地出包
 ```
 
 ### 手动验收清单
@@ -476,7 +506,7 @@ pnpm --filter desktop tauri build   # Windows 本地出包
 - **资产**：在白/黑/彩色/图片背景下检查无白边；debug 覆盖图中掩码贴合轮廓；
 - **资产验收**：在分层预览页中逐层、慢放检查 AI 补全部分无接缝、无色差、无穿帮；
 - **Web**：漫游、三视图切换与镜像、单击慢走/双击快跑且停在光标旁、戳一戳、摸头、拖拽摇晃与落地回弹、3 分钟入睡与唤醒、右键菜单设置刷新后保留、陪伴时长刷新后从 0 重新计时、120/144Hz 显示器动画速度一致；
-- **挂件**：嵌入示例页后宿主页面可正常点击和选中文字，样式无互相污染；
+- **挂件**：将 `<table-pet>` 嵌入任意宿主页面后，宿主页面可正常点击和选中文字，样式无互相污染；
 - **Windows**：底层窗口操作完全无感、悬停角色时可交互、全局点击/`Alt`+点击/关闭三种召唤模式、托盘菜单、退出后无残留进程、无开机自启项；
 - **macOS（用户真机）**：未授权辅助功能时正常运行并降级为自主漫游 + 本体交互（无弹窗、无快捷键召唤）、点击跟随触发完整路径指引、授权后全局点击生效、状态栏菜单、无 Dock 图标。
 

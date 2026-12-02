@@ -25,7 +25,7 @@
 | **鼠标穿透** | 画布 `pointer-events: none`，仅角色热区响应 | Shadow DOM 样式隔离 + 角色热区动态捕获 | `set_ignore_cursor_events` 动态像素热区穿透 | `set_ignore_cursor_events` 动态像素热区穿透 |
 | **点击空白召唤** | 单击空白慢走过去 / 双击空白快跑过去 | 可选开启宿主页面单/双击召唤或仅响应本体交互 | 全局单/双击监听（可切换 `Alt + 单/双击` 或关闭） | 全局单/双击监听（未授权辅助功能时仅保留自主漫游与本体交互，用户主动开启时给出权限指引） |
 | **设置入口** | 右键点击角色液态玻璃菜单 + 页面状态/背景切换栏 | 右键点击角色呼出 Shadow DOM 液态玻璃极简菜单 | 右键点击角色菜单 + 系统托盘菜单 | 右键点击角色菜单 + 状态栏（Menu Bar）图标菜单 |
-| **数据存储** | 浏览器 `localStorage` | 浏览器 `localStorage`（独立命名空间） | 安装目录 `data/tablepet.json` 与 `data/webview2`（只读目录时自动回退系统目录） | Tauri `plugin-store` 本地 JSON |
+| **数据存储** | 浏览器 `localStorage` | 浏览器 `localStorage`（独立命名空间） | 安装目录 `data/tablepet.json` 与 `data/webview2`（只读目录时自动回退系统目录） | Rust `tauri-plugin-store` 本地 JSON（应用数据目录 `tablepet.json`） |
 
 ---
 
@@ -116,7 +116,7 @@
 | **核心渲染与动画** | 原生 `WebGL2`（降级 `WebGL1` / `Canvas 2D`） | 零外部图形引擎依赖，打包体积小，支持硬件加速 2D 网格蒙皮与分层合成 |
 | **Web 挂件封装** | 原生 `Custom Elements` + `Shadow DOM` | 编译输出单文件 `<table-pet>` 组件，不污染宿主网页 DOM 与 CSS |
 | **桌面端跨平台底座** | `Tauri v2` (`Rust` + 系统原生 WebView) | 安装包仅约 `5~10 MB`，后台常驻内存极低，原生支持透明置顶穿透窗口与系统托盘 |
-| **本地数据持久化** | Web `localStorage` / Tauri `@tauri-apps/plugin-store` | 纯本地离线存储偏好设置，零服务器依赖 |
+| **本地数据持久化** | Web `localStorage` / Rust `tauri-plugin-store` | 纯本地离线存储偏好设置（桌面端由 Rust IPC 命令校验后读写），零服务器依赖 |
 | **资产处理脚本** | `Node.js` + `sharp` | 离线执行 `./deepseek.png` 反白去边、分层裁剪、遮挡区域 AI 补全合成与图集生成 |
 
 ### 5.2 系统分层架构图
