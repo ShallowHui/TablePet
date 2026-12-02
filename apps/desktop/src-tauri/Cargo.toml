@@ -1,6 +1,6 @@
 [package]
 name = "tablepet-desktop"
-version = "0.1.0"
+version = "1.0.0"
 description = "TablePet — DeepSeek 大肥鱼跨端互动桌宠桌面端"
 authors = ["TablePet"]
 edition = "2021"
